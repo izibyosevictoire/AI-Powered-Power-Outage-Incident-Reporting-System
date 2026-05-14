@@ -1,0 +1,119 @@
+version: "3.9"
+
+services:
+  service-registry:
+    build:
+      context: .
+      dockerfile: service-registry/Dockerfile
+    container_name: powergrid-service-registry
+    ports:
+      - "8761:8761"
+    environment:
+      SERVER_PORT: 8761
+      EUREKA_DEFAULT_ZONE: http://service-registry:8761/eureka/
+
+  api-gateway:
+    build:
+      context: .
+      dockerfile: api-gateway/Dockerfile
+    container_name: powergrid-api-gateway
+    depends_on:
+      - service-registry
+      - auth-service
+      - incident-service
+    ports:
+      - "8080:8080"
+    environment:
+      SERVER_PORT: 8080
+      EUREKA_DEFAULT_ZONE: http://service-registry:8761/eureka/
+
+  auth-service:
+    build:
+      context: .
+      dockerfile: auth-service/Dockerfile
+    container_name: powergrid-auth-service
+    depends_on:
+      auth-db:
+        condition: service_healthy
+      service-registry:
+        condition: service_started
+    ports:
+      - "8081:8081"
+    environment:
+      SERVER_PORT: 8081
+      AUTH_DB_URL: jdbc:postgresql://auth-db:5432/powergrid_auth
+      AUTH_DB_USERNAME: postgres
+      AUTH_DB_PASSWORD: postgres
+      EUREKA_DEFAULT_ZONE: http://service-registry:8761/eureka/
+
+  incident-service:
+    build:
+      context: .
+      dockerfile: incident-service/Dockerfile
+    container_name: powergrid-incident-service
+    depends_on:
+      incident-db:
+        condition: service_healthy
+      service-registry:
+        condition: service_started
+    ports:
+      - "8082:8082"
+    environment:
+      SERVER_PORT: 8082
+      INCIDENT_DB_URL: jdbc:postgresql://incident-db:5432/powergrid_incident
+      INCIDENT_DB_USERNAME: postgres
+      INCIDENT_DB_PASSWORD: postgres
+      EUREKA_DEFAULT_ZONE: http://service-registry:8761/eureka/
+
+  auth-db:
+    image: postgres:16
+    container_name: powergrid-auth-db
+    environment:
+      POSTGRES_DB: powergrid_auth
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5433:5432"
+    volumes:
+      - auth_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d powergrid_auth"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  incident-db:
+    image: postgres:16
+    container_name: powergrid-incident-db
+    environment:
+      POSTGRES_DB: powergrid_incident
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5434:5432"
+    volumes:
+      - incident_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d powergrid_incident"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  pgadmin:
+    image: dpage/pgadmin4:8.10
+    container_name: powergrid-pgadmin
+    depends_on:
+      - auth-db
+      - incident-db
+    ports:
+      - "5050:80"
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@powergrid.local
+      PGADMIN_DEFAULT_PASSWORD: admin123
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+
+volumes:
+  auth_db_data:
+  incident_db_data:
+  pgadmin_data:
