@@ -26,6 +26,13 @@ $env:AUTH_DB_USERNAME="postgres"
 $env:AUTH_DB_PASSWORD="12345"
 mvn spring-boot:run
 
+
+cd "C:\Users\vizib\OneDrive\Documents\FINAL-YEAR-PROJECT\backend\ai-service"
+& "$env:LOCALAPPDATA\Programs\Python\Python312\python.exe" -m uvicorn app.main:app --reload --port 8090
+
+
+
+
 $env:MAIL_ENABLED="true"
 $env:MAIL_HOST="smtp.gmail.com"
 $env:MAIL_PORT="587"

@@ -20,7 +20,7 @@ spring:
           predicates:
             - Path=/api/v1/operations/**
         - id: ai-service
-          uri: http://ai-service:8090
+          uri: ${AI_SERVICE_URI:http://localhost:8090}
           predicates:
             - Path=/api/v1/ai/**
       default-filters:

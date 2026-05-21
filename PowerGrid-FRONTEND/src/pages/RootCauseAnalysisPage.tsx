@@ -1,23 +1,57 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { PageHeader } from "../components/common/PageHeader";
 import { SurfaceCard } from "../components/common/SurfaceCard";
-
-const incidents = [
-  { id: "INC-2024-0032", type: "Power Outage", location: "Kimironko", status: "In Progress" },
-  { id: "INC-2024-0031", type: "Voltage Fluctuation", location: "Remera", status: "Assigned" },
-  { id: "INC-2024-0030", type: "Transformer Issue", location: "Musanze", status: "In Progress" },
-];
-
-const trends = [
-  { cause: "Equipment Failure", count: 35 },
-  { cause: "Weather Related", count: 30 },
-  { cause: "Third-Party Damage", count: 20 },
-  { cause: "Operational Error", count: 10 },
-  { cause: "Overload", count: 5 },
-];
+import { getRcaApi, type RcaDetailPayload, type RcaIncidentItem, type RcaTrendItem } from "../lib/operationsApi";
 
 export function RootCauseAnalysisPage() {
-  const [selectedIncident, setSelectedIncident] = useState(incidents[0]?.id ?? "");
+  const [incidents, setIncidents] = useState<RcaIncidentItem[]>([]);
+  const [trends, setTrends] = useState<RcaTrendItem[]>([]);
+  const [detail, setDetail] = useState<RcaDetailPayload | null>(null);
+  const [selectedIncident, setSelectedIncident] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let mounted = true;
+    (async () => {
+      try {
+        setLoading(true);
+        setError("");
+        const payload = await getRcaApi();
+        if (!mounted) return;
+        setIncidents(payload.incidents);
+        setTrends(payload.trends);
+        setDetail(payload.detail);
+        const initial = payload.detail?.incidentId || payload.incidents[0]?.id || "";
+        setSelectedIncident(initial);
+      } catch (loadError) {
+        if (mounted) setError(loadError instanceof Error ? loadError.message : "Unable to load root cause analysis.");
+      } finally {
+        if (mounted) setLoading(false);
+      }
+    })();
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!selectedIncident) return;
+    let mounted = true;
+    (async () => {
+      try {
+        const payload = await getRcaApi(selectedIncident);
+        if (!mounted) return;
+        setDetail(payload.detail);
+        setTrends(payload.trends);
+      } catch {
+        // keep previous detail on transient errors
+      }
+    })();
+    return () => {
+      mounted = false;
+    };
+  }, [selectedIncident]);
 
   return (
     <div className="space-y-6">
@@ -25,6 +59,9 @@ export function RootCauseAnalysisPage() {
         title="Root Cause Analysis"
         subtitle="Document investigation outcomes, evidence, corrective actions, and preventive recommendations."
       />
+
+      {error ? <p className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p> : null}
+      {loading ? <p className="text-sm text-gray-500">Loading root cause analysis...</p> : null}
 
       <div className="grid gap-6 xl:grid-cols-[1fr_2fr]">
         <SurfaceCard title="Incident Selection">
@@ -45,6 +82,9 @@ export function RootCauseAnalysisPage() {
                 </p>
               </button>
             ))}
+            {!loading && incidents.length === 0 ? (
+              <p className="text-sm text-gray-500">No incidents available for analysis yet.</p>
+            ) : null}
           </div>
         </SurfaceCard>
 
@@ -52,44 +92,42 @@ export function RootCauseAnalysisPage() {
           <div className="grid gap-4 md:grid-cols-2">
             <div className="md:col-span-2">
               <label className="mb-2 block text-sm font-medium text-gray-700">Root Cause Category</label>
-              <select className="h-10 w-full rounded-lg border border-gray-300 px-3 text-sm">
-                <option>Equipment Failure</option>
-                <option>Weather Related</option>
-                <option>Third-Party Damage</option>
-                <option>Operational Error</option>
-                <option>Overload</option>
+              <select
+                className="h-10 w-full rounded-lg border border-gray-300 px-3 text-sm"
+                value={detail?.category ?? ""}
+                readOnly
+              >
+                <option>{detail?.category ?? "Operational"}</option>
               </select>
             </div>
             <div className="md:col-span-2">
               <label className="mb-2 block text-sm font-medium text-gray-700">Investigation Summary</label>
               <textarea
                 className="min-h-24 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
-                placeholder="Document findings and validation process..."
+                value={detail?.investigationSummary ?? ""}
+                readOnly
               />
             </div>
             <div className="md:col-span-2">
               <label className="mb-2 block text-sm font-medium text-gray-700">Contributing Factors</label>
               <textarea
                 className="min-h-20 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
-                placeholder="List contributing environmental, technical, and operational factors..."
+                value={detail?.contributingFactors ?? ""}
+                readOnly
               />
             </div>
             <div>
               <label className="mb-2 block text-sm font-medium text-gray-700">Corrective Action</label>
-              <textarea className="min-h-20 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm" />
+              <textarea className="min-h-20 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm" value={detail?.correctiveAction ?? ""} readOnly />
             </div>
             <div>
               <label className="mb-2 block text-sm font-medium text-gray-700">Preventive Recommendation</label>
-              <textarea className="min-h-20 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm" />
+              <textarea
+                className="min-h-20 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                value={detail?.preventiveRecommendation ?? ""}
+                readOnly
+              />
             </div>
-          </div>
-          <div className="mt-4 flex flex-wrap gap-2">
-            <button className="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700">
-              Attach Evidence
-            </button>
-            <button className="rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white">
-              Save RCA Record
-            </button>
           </div>
         </SurfaceCard>
       </div>
@@ -103,6 +141,7 @@ export function RootCauseAnalysisPage() {
               <p className="text-xs text-gray-500">Incidents this period</p>
             </div>
           ))}
+          {!loading && trends.length === 0 ? <p className="text-sm text-gray-500">Trend data will appear once incidents are recorded.</p> : null}
         </div>
       </SurfaceCard>
     </div>

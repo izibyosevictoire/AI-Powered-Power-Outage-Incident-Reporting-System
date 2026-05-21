@@ -388,6 +388,75 @@ public class OperationsService {
         return fallback;
     }
 
+    public Map<String, Object> getRootCauseAnalysisData(String incidentId) {
+        List<Incident> incidents = incidentRepository.findAll().stream()
+                .sorted(Comparator.comparing(Incident::getOccurredAt).reversed())
+                .limit(40)
+                .toList();
+        if (aiEnabled) {
+            Map<String, Object> external = fetchAiRca(incidents, incidentId);
+            if (external != null && !external.isEmpty()) {
+                return external;
+            }
+        }
+        return buildRootCauseFallback(incidents, incidentId);
+    }
+
+    private Map<String, Object> buildRootCauseFallback(List<Incident> incidents, String incidentId) {
+        List<Map<String, Object>> incidentRows = incidents.stream()
+                .map(incident -> {
+                    Map<String, Object> row = new LinkedHashMap<>();
+                    row.put("id", incident.getReferenceNumber());
+                    row.put("type", incident.getIncidentType());
+                    row.put("location", incident.getDistrict() == null ? "Unknown" : incident.getDistrict());
+                    row.put("status", toTitleCase(incident.getStatus().name()));
+                    row.put("probableCause", probableCause(incident));
+                    return row;
+                })
+                .toList();
+
+        Map<String, Integer> causeCounts = new HashMap<>();
+        for (Map<String, Object> row : incidentRows) {
+            String cause = String.valueOf(row.get("probableCause"));
+            causeCounts.merge(cause, 1, Integer::sum);
+        }
+        List<Map<String, Object>> trends = causeCounts.entrySet().stream()
+                .sorted(Map.Entry.<String, Integer>comparingByValue().reversed())
+                .map(entry -> Map.of("cause", entry.getKey(), "count", entry.getValue()))
+                .toList();
+
+        String selectedId = incidentId == null || incidentId.isBlank()
+                ? (incidentRows.isEmpty() ? "" : String.valueOf(incidentRows.get(0).get("id")))
+                : incidentId;
+        Incident selected = incidents.stream()
+                .filter(i -> i.getReferenceNumber().equals(selectedId))
+                .findFirst()
+                .orElse(incidents.isEmpty() ? null : incidents.get(0));
+
+        Map<String, Object> detail = new LinkedHashMap<>();
+        detail.put("incidentId", selectedId);
+        if (selected != null) {
+            String cause = probableCause(selected);
+            detail.put("category", cause);
+            detail.put("investigationSummary", "Incident " + selected.getReferenceNumber() + " requires structured RCA for " + cause + ".");
+            detail.put("contributingFactors", "District " + (selected.getDistrict() == null ? "Unknown" : selected.getDistrict()) + ", priority " + selected.getPriority().name());
+            detail.put("correctiveAction", "Validate field findings and execute restoration workflow for " + selected.getIncidentType() + ".");
+            detail.put("preventiveRecommendation", "Add preventive checks for recurring " + cause.toLowerCase(Locale.ROOT) + " patterns.");
+        } else {
+            detail.put("category", "Operational");
+            detail.put("investigationSummary", "No incidents available for root cause analysis.");
+            detail.put("contributingFactors", "");
+            detail.put("correctiveAction", "");
+            detail.put("preventiveRecommendation", "");
+        }
+
+        Map<String, Object> response = new LinkedHashMap<>();
+        response.put("incidents", incidentRows);
+        response.put("trends", trends);
+        response.put("detail", detail);
+        return response;
+    }
+
     private Map<String, Object> mapOutagePoint(Incident incident) {
         double[] coordinates = resolveCoordinates(incident);
         String severity = switch (incident.getPriority().name()) {
@@ -838,6 +907,21 @@ public class OperationsService {
         if (aiServiceBaseUrl.isBlank()) return null;
         try {
             return restTemplate.getForObject(aiServiceBaseUrl + "/api/v1/ai/models/status", Map.class);
+        } catch (Exception ex) {
+            return null;
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> fetchAiRca(List<Incident> incidents, String incidentId) {
+        if (aiServiceBaseUrl.isBlank()) return null;
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("incidents", incidents.stream().map(this::mapIncidentForAiService).toList());
+        if (incidentId != null && !incidentId.isBlank()) {
+            payload.put("incidentId", incidentId);
+        }
+        try {
+            return restTemplate.postForObject(aiServiceBaseUrl + "/api/v1/ai/rca/analyze", payload, Map.class);
         } catch (Exception ex) {
             return null;
         }

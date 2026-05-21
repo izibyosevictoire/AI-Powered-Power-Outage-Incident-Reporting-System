@@ -2,79 +2,88 @@
 
 This backend uses Spring Boot microservices so failures in one service do not stop the entire system.
 
+## How you run this project
+
+| What you want | What to use | Docker Desktop? |
+|---------------|-------------|-----------------|
+| **Daily development (recommended)** | Maven + local PostgreSQL — see [Run locally](#run-locally-maven--postgresql) below | **Not needed** |
+| **Deploy / demo / production** | `docker compose` — see [Docker deployment](#docker-deployment-optional) below | Needed on the **server**, not on your dev PC |
+
+Docker files are for **packaging and deployment only**. For normal coding, run services with Maven and local PostgreSQL.
+
+---
+
 ## Services
 
 - `service-registry` (Eureka): service discovery
-- `api-gateway`: single entry point for frontend
-- `auth-service`: user registration/login and role handling
-- `incident-service`: outage/incident reporting and tracking
-
-## Architecture
-
-Frontend -> API Gateway -> Microservices (Auth, Incident)  
-Microservices register with Eureka (`service-registry`).
+- `api-gateway`: single entry point for frontend (`:8080`)
+- `auth-service`: users, login, roles
+- `incident-service`: incidents, operations, AI proxy
+- `ai-service`: classification, predictive, RCA, assistant (`:8090`)
 
 ## Databases
 
-Each service has its own PostgreSQL database:
+- Auth: `powergrid_auth` — local `localhost:5432`, Docker host port `5433`
+- Incident: `powergrid_incident` — local `localhost:5432`, Docker host port `5434`
 
-- Auth DB: `powergrid_auth` (`localhost:5433`)
-- Incident DB: `powergrid_incident` (`localhost:5434`)
+Default user/password: `postgres` / `postgres`
 
-This isolation improves resilience and avoids cross-service DB coupling.
+---
 
-## Option A: Run with Maven + Local PostgreSQL (No Docker)
+## Run locally (Maven + PostgreSQL)
 
-Use pgAdmin to create these databases on your local PostgreSQL instance:
-
-- `powergrid_auth`
-- `powergrid_incident`
-
-Default connection used by services:
-
-- Host: `localhost`
-- Port: `5432`
-- Username: `postgres`
-- Password: `postgres` (change in `application.yml` if different)
-
-### Start services (4 terminals)
-
-1) Service Registry
+1. Create both databases in local PostgreSQL.
+2. **Train AI models (one-time, requires Python 3.11+):**
 
 ```bash
-cd service-registry
-mvn spring-boot:run
+cd ai-service
+pip install -r requirements.txt
+python scripts/ensure_models.py
 ```
 
-2) Auth Service
+Without trained models, ai-service uses heuristics (app still works).
 
-```bash
-cd auth-service
-mvn spring-boot:run
-```
+3. Start in order (separate terminals):
 
-3) Incident Service
+| Order | Service | Command |
+|-------|---------|---------|
+| 1 | Registry | `cd service-registry && mvn spring-boot:run` |
+| 2 | Auth | `cd auth-service && mvn spring-boot:run` |
+| 3 | Incident | `cd incident-service && mvn spring-boot:run` |
+| 4 | Gateway | `cd api-gateway && mvn spring-boot:run` |
+| 5 | AI | `cd ai-service && uvicorn app.main:app --reload --port 8090` |
 
-```bash
-cd incident-service
-mvn spring-boot:run
-```
+### Verify
 
-4) API Gateway
+- Eureka: `http://localhost:8761`
+- Gateway health: `http://localhost:8080/api/v1/auth/health`, `http://localhost:8080/api/v1/incidents/health`
+- AI: `http://localhost:8090/api/v1/ai/health`
+- AI model status: `http://localhost:8080/api/v1/operations/ai/model-status`
 
-```bash
-cd api-gateway
-mvn spring-boot:run
-```
+### Operations + AI API (via gateway)
 
-### Verify quickly
+| Endpoint | Purpose |
+|----------|---------|
+| `GET /api/v1/operations/ai/classification` | AI classification queue |
+| `POST /api/v1/operations/ai/classification/override` | Save override |
+| `GET /api/v1/operations/predictive` | Predictive analytics |
+| `GET /api/v1/operations/ai/assistant-summary` | Ops assistant summary |
+| `GET /api/v1/operations/ai/model-status` | ML model status |
+| `GET /api/v1/operations/rca?incidentId=` | Root cause analysis |
+| `GET /api/v1/operations/resources` | Teams / vehicles / dispatch |
 
-- Eureka UI: `http://localhost:8761`
-- Gateway health routes:
-  - `http://localhost:8080/api/v1/auth/health`
-  - `http://localhost:8080/api/v1/incidents/health`
+Direct AI routes (optional): `GET/POST /api/v1/ai/**` — gateway uses `AI_SERVICE_URI` (default `http://localhost:8090`).
 
-## Option B: Run Full Stack with Docker
+### Environment (local)
+
+See `.env.example` for Docker variables. Local defaults are in each service `application.yml`:
+
+- `AI_ENABLED=true`, `AI_SERVICE_URL=http://localhost:8090`
+- `AUTH_EMAIL_VERIFICATION_ENABLED=false` (enable when SMTP is configured)
+
+---
+
+## Docker deployment (optional)
 
 From `backend/`:
 
@@ -82,77 +91,11 @@ From `backend/`:
 docker compose up -d --build
 ```
 
-This starts:
+Copy `.env.example` to `.env` and set `MAIL_PASSWORD` if you need email.
 
-- Service Registry: `http://localhost:8761`
-- API Gateway: `http://localhost:8080`
-- Auth Service: `http://localhost:8081`
-- Incident Service: `http://localhost:8082`
-- Auth PostgreSQL: `localhost:5433`
-- Incident PostgreSQL: `localhost:5434`
-- pgAdmin: `http://localhost:5050`
+**Build note:** Run `python scripts/ensure_models.py` before `docker compose build` if you want trained models inside the AI image (`data/models/*.joblib`).
 
-Stop everything:
-
-```bash
-docker compose down
-```
-
-Reset all DB volumes:
-
-```bash
-docker compose down -v
-```
-
-### pgAdmin Login
-
-- Email: `admin@powergrid.local`
-- Password: `admin123`
-
-### pgAdmin Server Setup
-
-Inside pgAdmin, add two servers:
-
-1. Auth DB
-   - Host: `auth-db`
-   - Port: `5432`
-   - Database: `powergrid_auth`
-   - Username: `postgres`
-   - Password: `postgres`
-
-2. Incident DB
-   - Host: `incident-db`
-   - Port: `5432`
-   - Database: `powergrid_incident`
-   - Username: `postgres`
-   - Password: `postgres`
-
-## Option C: Run Databases only (Docker)
-
-```bash
-docker compose up -d auth-db incident-db pgadmin
-```
-
-If you prefer pgAdmin/manual setup without Dockerized apps, create both databases and run services via Maven.
-
-## Run Order
-
-1. Start `service-registry`
-2. Start `auth-service` and `incident-service`
-3. Start `api-gateway`
-
-## API Access (through gateway)
-
-- `http://localhost:8080/api/v1/auth/**`
-- `http://localhost:8080/api/v1/incidents/**`
-
-## Maven Run Commands
-
-From each module folder:
-
-```bash
-mvn spring-boot:run
-```
+---
 
 ## Important
 

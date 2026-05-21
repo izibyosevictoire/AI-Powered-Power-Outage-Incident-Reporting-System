@@ -3,7 +3,8 @@ import { PageHeader } from "../components/common/PageHeader";
 import { SurfaceCard } from "../components/common/SurfaceCard";
 import { assignIncidentTeamApi, listIncidentsApi } from "../lib/incidentApi";
 import { getUsersApi } from "../lib/adminApi";
-import { downloadSimplePdf } from "../lib/pdfExport";
+import { getResourcesApi } from "../lib/operationsApi";
+import { downloadBrandedPdf } from "../lib/pdfExport";
 
 function statusColor(status: string) {
   if (status === "Available") return "bg-blue-100 text-blue-700";
@@ -35,7 +36,7 @@ export function ResourcesPage() {
     let mounted = true;
     (async () => {
       try {
-        const [users, incidents] = await Promise.all([getUsersApi(), listIncidentsApi()]);
+        const [users, incidents, resources] = await Promise.all([getUsersApi(), listIncidentsApi(), getResourcesApi()]);
         if (!mounted) return;
         const staff = users
           .filter((user) => {
@@ -59,8 +60,20 @@ export function ResourcesPage() {
           ? (JSON.parse(storedDispatches) as { id: string; incident: string; team: string; eta: string; time: string; status: string }[])
           : [];
 
-        setTeams(parsedTeams);
-        setDispatchHistory(parsedDispatches);
+        const apiTeams =
+          parsedTeams.length > 0
+            ? parsedTeams
+            : resources.teams.map((team, index) => ({
+                id: `team-${index + 1}`,
+                name: team.name,
+                leadId: staff[0]?.id ?? "",
+                memberIds: staff.slice(0, 2).map((member) => member.id),
+                status: (team.status === "On Site" || team.status === "En Route" ? "Assigned" : "Available") as "Available" | "Assigned",
+                location: team.location,
+              }));
+
+        setTeams(apiTeams);
+        setDispatchHistory(parsedDispatches.length > 0 ? parsedDispatches : resources.dispatchHistory);
         const openIncidents = incidents
           .filter((item) => item.status !== "Resolved" && item.status !== "Closed")
           .slice(0, 8)
@@ -217,7 +230,9 @@ export function ResourcesPage() {
                       )
                     : ["No dispatch entries available."]),
                 ];
-                downloadSimplePdf("dispatch-log.pdf", "PowerGrid Dispatch Log", lines);
+                void downloadBrandedPdf("dispatch-log.pdf", "Resource Dispatch Log", lines, {
+                  reportSubtitle: "Team assignments and dispatch history",
+                });
               }}
               className="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-semibold text-gray-700"
             >

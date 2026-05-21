@@ -46,6 +46,6 @@ management:
 app:
   auth:
     email-verification:
-      enabled: ${AUTH_EMAIL_VERIFICATION_ENABLED:true}
+      enabled: ${AUTH_EMAIL_VERIFICATION_ENABLED:false}
       from: ${MAIL_FROM:vizibyose@gmail.com}
       from-name: ${MAIL_FROM_NAME:PowerGrid}

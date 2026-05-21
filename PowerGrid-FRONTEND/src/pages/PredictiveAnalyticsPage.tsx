@@ -11,6 +11,7 @@ import {
 } from "recharts";
 import { PageHeader } from "../components/common/PageHeader";
 import { SurfaceCard } from "../components/common/SurfaceCard";
+import { downloadBrandedPdf } from "../lib/pdfExport";
 import { getAiModelStatusApi, getAssistantSummaryApi, getPredictiveApi } from "../lib/operationsApi";
 
 export function PredictiveAnalyticsPage() {
@@ -27,6 +28,7 @@ export function PredictiveAnalyticsPage() {
     mode: "unknown",
     modelNames: [],
   });
+  const [exporting, setExporting] = useState(false);
 
   useEffect(() => {
     let mounted = true;
@@ -107,6 +109,46 @@ export function PredictiveAnalyticsPage() {
     [equipmentRisk, scenario],
   );
 
+  async function exportPredictionReport() {
+    try {
+      setExporting(true);
+      const lines = [
+        `Scenario: ${scenario}`,
+        `Forecast horizon: ${horizon} weeks`,
+        `AI mode: ${modelStatus.mode}`,
+        modelStatus.modelNames.length > 0 ? `Models: ${modelStatus.modelNames.join(", ")}` : "",
+        "",
+        "Outage forecast:",
+        ...visibleForecast.map(
+          (row) =>
+            `${row.period}: historical=${row.historical ?? "n/a"}, predicted=${row.predicted ?? "n/a"}`,
+        ),
+        "",
+        "High-risk areas:",
+        ...adjustedRiskAreas.map((area) => `${area.area} | ${area.risk} | ${area.probability}% | ${area.factor}`),
+        "",
+        "Equipment risk:",
+        ...adjustedEquipmentRisk.map(
+          (item) => `${item.equipment} | ${item.location} | risk ${item.risk}% | maintenance ${item.maintenance}`,
+        ),
+        "",
+        "Assistant summary:",
+        assistantSummary || "N/A",
+        "",
+        "Recommendations:",
+        ...(assistantRecommendations.length > 0 ? assistantRecommendations : ["None"]),
+      ].filter(Boolean);
+
+      await downloadBrandedPdf("predictive-analytics-report.pdf", "Predictive Analytics Report", lines, {
+        reportSubtitle: "Forecast, risk areas, and AI operational recommendations",
+      });
+    } catch (exportError) {
+      alert(exportError instanceof Error ? exportError.message : "Unable to export report.");
+    } finally {
+      setExporting(false);
+    }
+  }
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -162,8 +204,13 @@ export function PredictiveAnalyticsPage() {
             <button disabled className="w-full rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-70">
               Forecast Auto-Recalculated
             </button>
-            <button className="w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700">
-              Export Prediction Results
+            <button
+              type="button"
+              onClick={() => void exportPredictionReport()}
+              disabled={exporting || loading}
+              className="w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 disabled:opacity-60"
+            >
+              {exporting ? "Exporting..." : "Export Prediction Results (PDF)"}
             </button>
           </div>
         </SurfaceCard>

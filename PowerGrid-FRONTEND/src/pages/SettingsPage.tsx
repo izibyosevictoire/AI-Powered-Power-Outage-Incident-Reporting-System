@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { PageHeader } from "../components/common/PageHeader";
 import { SurfaceCard } from "../components/common/SurfaceCard";
-import { downloadSimplePdf } from "../lib/pdfExport";
+import { downloadBrandedPdf } from "../lib/pdfExport";
 import { getSettingsApi, getSettingsAuditApi, updateSettingsPasswordApi, updateSettingsPreferencesApi, updateSettingsProfileApi } from "../lib/settingsApi";
 
 type Tab = "profile" | "notifications" | "security" | "audit" | "system";
@@ -237,7 +237,9 @@ export function SettingsPage() {
                   const lines = auditRows.length
                     ? auditRows.map((row) => `${row.timestamp} | ${row.id} | ${row.action}`)
                     : ["No audit logs available."];
-                  downloadSimplePdf("settings-audit-log.pdf", "PowerGrid Settings Audit Log", lines);
+                  void downloadBrandedPdf("settings-audit-log.pdf", "Settings Audit Log", lines, {
+                    reportSubtitle: "System configuration and security audit trail",
+                  });
                 }}
                 className="rounded-lg border border-gray-300 px-3 py-2"
               >

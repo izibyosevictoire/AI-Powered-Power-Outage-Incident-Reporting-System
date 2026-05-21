@@ -103,17 +103,23 @@ def train_text_classifier(df: pd.DataFrame) -> None:
     joblib.dump(text_model, MODEL_DIR / "text_classifier.joblib")
 
 
-def main() -> None:
+def main(dataset_path: Path | None = None) -> None:
     dataset_default = ROOT.parents[1] / "PowerGrid-FRONTEND" / "data" / "ml" / "synthetic_reg_powergrid_training.csv"
-    dataset_path = dataset_default
-    if not dataset_path.exists():
-        raise FileNotFoundError(f"Training dataset not found: {dataset_path}")
+    resolved = dataset_path or dataset_default
+    if not resolved.exists():
+        raise FileNotFoundError(f"Training dataset not found: {resolved}")
 
-    df = pd.read_csv(dataset_path)
+    df = pd.read_csv(resolved)
     train_tabular_models(df)
     train_text_classifier(df)
     print(f"Models saved to {MODEL_DIR}")
 
 
 if __name__ == "__main__":
-    main()
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Train PowerGrid AI models")
+    parser.add_argument("--dataset", type=str, default="", help="Path to training CSV")
+    args = parser.parse_args()
+    custom = Path(args.dataset).resolve() if args.dataset else None
+    main(custom)

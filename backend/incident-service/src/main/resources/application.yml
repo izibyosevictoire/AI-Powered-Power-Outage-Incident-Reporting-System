@@ -44,6 +44,8 @@ management:
         include: health,info
 
 app:
+  incident:
+    attachments-dir: ${APP_INCIDENT_ATTACHMENTS_DIR:uploads/incident-attachments}
   auth:
     users-endpoint: ${AUTH_USERS_ENDPOINT:http://localhost:8080/api/v1/auth/users}
   ai:

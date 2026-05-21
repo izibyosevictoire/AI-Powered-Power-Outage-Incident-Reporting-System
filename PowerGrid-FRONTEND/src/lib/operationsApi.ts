@@ -99,6 +99,34 @@ export interface AiModelStatusPayload {
   message?: string;
 }
 
+export interface RcaIncidentItem {
+  id: string;
+  type: string;
+  location: string;
+  status: string;
+  probableCause?: string;
+}
+
+export interface RcaTrendItem {
+  cause: string;
+  count: number;
+}
+
+export interface RcaDetailPayload {
+  incidentId: string;
+  category: string;
+  investigationSummary: string;
+  contributingFactors: string;
+  correctiveAction: string;
+  preventiveRecommendation: string;
+}
+
+export interface RcaPayload {
+  incidents: RcaIncidentItem[];
+  trends: RcaTrendItem[];
+  detail: RcaDetailPayload;
+}
+
 export async function getCommunicationsApi() {
   return apiRequest<CommunicationPayload>("/api/v1/operations/communications");
 }
@@ -157,4 +185,9 @@ export async function getAssistantSummaryApi() {
 
 export async function getAiModelStatusApi() {
   return apiRequest<AiModelStatusPayload>("/api/v1/operations/ai/model-status");
+}
+
+export async function getRcaApi(incidentId?: string) {
+  const query = incidentId ? `?incidentId=${encodeURIComponent(incidentId)}` : "";
+  return apiRequest<RcaPayload>(`/api/v1/operations/rca${query}`);
 }

@@ -16,6 +16,7 @@ import {
   YAxis,
 } from "recharts";
 import { getAnalyticsApi } from "../lib/operationsApi";
+import { downloadBrandedPdf } from "../lib/pdfExport";
 import type { StatCardItem } from "../types/app";
 
 const PIE_COLORS = ["#2563eb", "#f59e0b", "#ef4444", "#8b5cf6", "#10b981", "#06b6d4", "#84cc16"];
@@ -26,6 +27,7 @@ export function AnalyticsPage() {
   const [incidentTypes, setIncidentTypes] = useState<{ name: string; value: number; color: string }[]>([]);
   const [districtBars, setDistrictBars] = useState<{ name: string; value: number }[]>([]);
   const [error, setError] = useState("");
+  const [exporting, setExporting] = useState(false);
 
   useEffect(() => {
     let mounted = true;
@@ -46,9 +48,48 @@ export function AnalyticsPage() {
     };
   }, []);
 
+  async function exportAnalyticsReport() {
+    try {
+      setExporting(true);
+      const lines = [
+        "Key performance indicators:",
+        ...kpis.map((item) => `${item.title}: ${item.value} (${item.hint})`),
+        "",
+        "Incident volume:",
+        ...incidentVolume.map((row) => `${row.day}: reported ${row.reported}, resolved ${row.resolved}`),
+        "",
+        "Incident types:",
+        ...incidentTypes.map((row) => `${row.name}: ${row.value}`),
+        "",
+        "Incidents by district:",
+        ...districtBars.map((row) => `${row.name}: ${row.value}`),
+      ];
+      await downloadBrandedPdf("analytics-report.pdf", "Analytics & Performance Report", lines, {
+        reportSubtitle: "Incident volume, distribution, and district performance summary",
+      });
+    } catch (exportError) {
+      alert(exportError instanceof Error ? exportError.message : "Unable to export report.");
+    } finally {
+      setExporting(false);
+    }
+  }
+
   return (
     <div className="space-y-6">
-      <PageHeader title="Analytics & Reports" subtitle="Comprehensive incident analytics and performance metrics." />
+      <PageHeader
+        title="Analytics & Reports"
+        subtitle="Comprehensive incident analytics and performance metrics."
+        actions={
+          <button
+            type="button"
+            onClick={() => void exportAnalyticsReport()}
+            disabled={exporting}
+            className="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-60"
+          >
+            {exporting ? "Exporting..." : "Export Report (PDF)"}
+          </button>
+        }
+      />
       {error ? <p className="text-sm font-medium text-red-600">{error}</p> : null}
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { PageHeader } from "../components/common/PageHeader";
 import { SurfaceCard } from "../components/common/SurfaceCard";
 import { listIncidentsApi, updateIncidentStatusApi } from "../lib/incidentApi";
-import { downloadSimplePdf } from "../lib/pdfExport";
+import { downloadBrandedPdf } from "../lib/pdfExport";
 import type { Incident } from "../types/app";
 
 const statusSteps = ["Reported", "Verified", "Assigned", "In Progress", "Resolved", "Closed"];
@@ -101,7 +101,9 @@ export function IncidentMonitoringPage() {
         "",
       ]),
     ];
-    downloadSimplePdf("operational-report.pdf", "PowerGrid Operational Report", lines);
+    void downloadBrandedPdf("operational-report.pdf", "Operational Incident Report", lines, {
+      reportSubtitle: "Incident monitoring and lifecycle status summary",
+    });
   }
 
   return (
