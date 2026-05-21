@@ -6,6 +6,10 @@ type AuthApiResponse = {
   fullName: string;
   email: string;
   role: "CUSTOMER" | "STAFF" | "SUPERVISOR" | "ADMINISTRATOR";
+  phone?: string | null;
+  department?: string | null;
+  region?: string | null;
+  emailVerified?: boolean | null;
 };
 
 export interface RegisterPayload {
@@ -38,6 +42,8 @@ function mapAuthUser(payload: AuthApiResponse): User {
     name: payload.fullName,
     email: payload.email,
     role: toUserRole(payload.role),
+    phone: payload.phone ?? undefined,
+    department: payload.department ?? undefined,
   };
 }
 
@@ -45,6 +51,21 @@ export async function loginApi(email: string, password: string): Promise<User> {
   const response = await apiRequest<AuthApiResponse>("/api/v1/auth/login", {
     method: "POST",
     body: JSON.stringify({ email, password }),
+  });
+  return mapAuthUser(response);
+}
+
+export async function requestLoginOtpApi(email: string, password: string) {
+  return apiRequest<{ message: string }>("/api/v1/auth/login/request-otp", {
+    method: "POST",
+    body: JSON.stringify({ email, password }),
+  });
+}
+
+export async function verifyLoginOtpApi(email: string, otp: string): Promise<User> {
+  const response = await apiRequest<AuthApiResponse>("/api/v1/auth/login/verify-otp", {
+    method: "POST",
+    body: JSON.stringify({ email, otp }),
   });
   return mapAuthUser(response);
 }
@@ -63,4 +84,37 @@ export async function registerApi(payload: RegisterPayload): Promise<User> {
     }),
   });
   return mapAuthUser(response);
+}
+
+export async function verifyEmailApi(email: string, code: string) {
+  return apiRequest<{ message: string }>("/api/v1/auth/verify-email", {
+    method: "POST",
+    body: JSON.stringify({ email, code }),
+  });
+}
+
+export async function resendVerificationApi(email: string) {
+  return apiRequest<{ message: string }>("/api/v1/auth/resend-verification", {
+    method: "POST",
+    body: JSON.stringify({ email }),
+  });
+}
+
+export async function requestForgotPasswordApi(email: string) {
+  return apiRequest<{ message: string }>("/api/v1/auth/forgot-password/request", {
+    method: "POST",
+    body: JSON.stringify({ email }),
+  });
+}
+
+export async function resetForgotPasswordApi(payload: {
+  email: string;
+  code: string;
+  newPassword: string;
+  confirmPassword: string;
+}) {
+  return apiRequest<{ message: string }>("/api/v1/auth/forgot-password/reset", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
 }

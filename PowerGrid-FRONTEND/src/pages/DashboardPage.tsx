@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { PageHeader } from "../components/common/PageHeader";
 import { StatCard } from "../components/common/StatCard";
 import { SurfaceCard } from "../components/common/SurfaceCard";
+import { NAV_ITEMS } from "../data/mockData";
 import { useAuth } from "../hooks/useAuth";
 import { listIncidentsApi } from "../lib/incidentApi";
 import type { Incident, StatCardItem } from "../types/app";
@@ -63,6 +64,16 @@ export function DashboardPage() {
       assigned ? { title: "Team dispatch update", message: `${assigned.assignedTo} assigned to ${assigned.id}.` } : null,
     ].filter(Boolean) as { title: string; message: string }[];
   }, [incidents]);
+  const quickActions = useMemo(
+    () =>
+      [
+        { label: "Report Incident", to: "/report" },
+        { label: "View Incidents", to: "/incidents" },
+        { label: "Outage Map", to: "/map" },
+        { label: "Analytics", to: "/analytics" },
+      ].filter((action) => NAV_ITEMS.find((item) => item.path === action.to)?.roles.includes(user.role)),
+    [user.role],
+  );
   const greeting = `Welcome back, ${user.name.split(" ")[0]}`;
 
   return (
@@ -77,12 +88,7 @@ export function DashboardPage() {
 
       <SurfaceCard title="Quick Actions" subtitle="Frequently used operational tasks">
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          {[
-            { label: "Report Incident", to: "/report" },
-            { label: "View Incidents", to: "/incidents" },
-            { label: "Outage Map", to: "/map" },
-            { label: "Analytics", to: "/analytics" },
-          ].map((action) => (
+          {quickActions.map((action) => (
             <Link key={action.label} to={action.to} className="flex h-24 items-center justify-center rounded-lg border border-blue-100 bg-white p-4 text-center text-sm font-medium text-[#005BAA] transition-colors hover:bg-blue-50">
               {action.label}
             </Link>

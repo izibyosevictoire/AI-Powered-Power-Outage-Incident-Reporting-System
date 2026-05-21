@@ -16,6 +16,7 @@ interface IncidentApiItem {
   affectedCustomers: number;
   reporterName: string | null;
   reporterEmail: string | null;
+  attachmentUrls?: string[] | null;
 }
 
 export interface CreateIncidentPayload {
@@ -27,6 +28,7 @@ export interface CreateIncidentPayload {
   affectedCustomers: number;
   reporterName: string;
   reporterEmail: string;
+  attachments?: File[];
 }
 
 function mapStatus(status: IncidentApiStatus): Incident["status"] {
@@ -67,6 +69,7 @@ function mapIncident(item: IncidentApiItem): Incident {
     affectedCustomers: item.affectedCustomers ?? 0,
     reportedBy: item.reporterName ?? "Anonymous",
     reporterEmail: item.reporterEmail ?? "N/A",
+    attachmentUrls: item.attachmentUrls ?? [],
   };
 }
 
@@ -81,9 +84,31 @@ export async function getIncidentApi(referenceNumber: string): Promise<Incident>
 }
 
 export async function createIncidentApi(payload: CreateIncidentPayload): Promise<Incident> {
+  const formData = new FormData();
+  formData.append(
+    "payload",
+    new Blob(
+      [
+        JSON.stringify({
+          incidentType: payload.incidentType,
+          location: payload.location,
+          district: payload.district,
+          description: payload.description,
+          occurredAt: payload.occurredAt,
+          affectedCustomers: payload.affectedCustomers,
+          reporterName: payload.reporterName,
+          reporterEmail: payload.reporterEmail,
+        }),
+      ],
+      { type: "application/json" },
+    ),
+  );
+  (payload.attachments ?? []).forEach((file) => {
+    formData.append("attachments", file);
+  });
   const response = await apiRequest<IncidentApiItem>("/api/v1/incidents", {
     method: "POST",
-    body: JSON.stringify(payload),
+    body: formData,
   });
   return mapIncident(response);
 }
@@ -100,6 +125,13 @@ export async function assignIncidentTeamApi(referenceNumber: string, teamName: s
   const response = await apiRequest<IncidentApiItem>(`/api/v1/incidents/${referenceNumber}/assign`, {
     method: "PATCH",
     body: JSON.stringify({ teamName }),
+  });
+  return mapIncident(response);
+}
+
+export async function deleteIncidentAttachmentApi(referenceNumber: string, filename: string): Promise<Incident> {
+  const response = await apiRequest<IncidentApiItem>(`/api/v1/incidents/${referenceNumber}/attachments/${encodeURIComponent(filename)}`, {
+    method: "DELETE",
   });
   return mapIncident(response);
 }

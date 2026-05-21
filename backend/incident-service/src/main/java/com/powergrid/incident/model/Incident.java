@@ -1,18 +1,23 @@
 package com.powergrid.incident.model;
 
 import jakarta.persistence.Column;
+import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Entity;
+import jakarta.persistence.ElementCollection;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 @Entity
@@ -60,6 +65,11 @@ public class Incident {
 
     @Column(length = 180)
     private String reporterEmail;
+
+    @ElementCollection
+    @CollectionTable(name = "incident_attachments", joinColumns = @JoinColumn(name = "incident_id"))
+    @Column(name = "attachment_url", length = 600)
+    private List<String> attachmentUrls = new ArrayList<>();
 
     @Column(nullable = false)
     private OffsetDateTime createdAt;
@@ -177,5 +187,13 @@ public class Incident {
 
     public void setReporterEmail(String reporterEmail) {
         this.reporterEmail = reporterEmail;
+    }
+
+    public List<String> getAttachmentUrls() {
+        return attachmentUrls;
+    }
+
+    public void setAttachmentUrls(List<String> attachmentUrls) {
+        this.attachmentUrls = attachmentUrls == null ? new ArrayList<>() : new ArrayList<>(attachmentUrls);
     }
 }

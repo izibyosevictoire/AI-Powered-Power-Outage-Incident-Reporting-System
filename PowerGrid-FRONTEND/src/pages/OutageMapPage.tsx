@@ -11,7 +11,7 @@ function severityColor(severity: string) {
 }
 
 export function OutageMapPage() {
-  const [outages, setOutages] = useState<{ id: string; area: string; severity: string; customers: number; position: [number, number] }[]>([]);
+  const [outages, setOutages] = useState<{ id: string; area: string; fullLocation?: string; district?: string; severity: string; customers: number; position: [number, number] }[]>([]);
   const [selected, setSelected] = useState<string>("");
   const [error, setError] = useState("");
 
@@ -65,6 +65,7 @@ export function OutageMapPage() {
                   <Popup>
                     <div className="space-y-1">
                       <p className="text-sm font-semibold text-gray-900">{item.area}</p>
+                      {item.fullLocation ? <p className="text-xs text-gray-700">{item.fullLocation}</p> : null}
                       <p className="text-xs text-gray-600">Severity: {item.severity}</p>
                       <p className="text-xs text-gray-600">Affected customers: {item.customers}</p>
                     </div>
@@ -95,6 +96,7 @@ export function OutageMapPage() {
                     {item.severity}
                   </span>
                 </div>
+                {item.fullLocation ? <p className="mt-1 text-xs text-gray-500">{item.fullLocation}</p> : null}
                 <p className="mt-1 text-sm text-gray-600">{item.customers} customers affected</p>
               </button>
             ))}

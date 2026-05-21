@@ -31,6 +31,7 @@ export interface Incident {
   affectedCustomers: number;
   reportedBy: string;
   reporterEmail: string;
+  attachmentUrls?: string[];
 }
 
 export interface StatCardItem {

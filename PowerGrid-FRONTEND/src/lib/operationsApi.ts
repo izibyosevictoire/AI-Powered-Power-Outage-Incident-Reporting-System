@@ -7,17 +7,31 @@ export interface CommunicationItem {
   recipient: string;
   time: string;
   status: string;
+  content?: string;
+  recipientTarget?: "SUPERVISOR" | "CUSTOMER" | "BOTH";
+  recipients?: string[];
+  portalVisible?: boolean;
+  incidentReporterEmail?: string;
+  incidentReporterName?: string;
 }
 
 export interface CommunicationPayload {
   templates: string[];
   history: CommunicationItem[];
-  incidentOptions: { id: string; label: string }[];
+  incidentOptions: {
+    id: string;
+    label: string;
+    reporterName: string;
+    reporterEmail?: string | null;
+    supervisorEmail: string;
+  }[];
 }
 
 export interface OutagePoint {
   id: string;
   area: string;
+  fullLocation?: string;
+  district?: string;
   severity: "critical" | "high" | "medium";
   customers: number;
   position: [number, number];
@@ -42,6 +56,49 @@ export interface ResourcesPayload {
   dispatchHistory: { id: string; incident: string; team: string; eta: string; time: string; status: string }[];
 }
 
+export interface ClassificationQueueItem {
+  id: string;
+  text: string;
+  predictedType: string;
+  effectiveType: string;
+  overridden: boolean;
+  confidence: number;
+  priority: string;
+  probableCause: string;
+  affectedEstimate: number;
+  etaMinutes: number;
+  slaBreachRiskPct: number;
+}
+
+export interface AiClassificationPayload {
+  queue: ClassificationQueueItem[];
+  distribution: { name: string; value: number }[];
+  modelPerformance: { week: string; precision: number; recall: number }[];
+}
+
+export interface PredictivePayload {
+  forecastData: { period: string; historical: number | null; predicted: number | null }[];
+  riskAreas: { area: string; risk: "High" | "Medium" | "Low"; probability: number; factor: string }[];
+  equipmentRisk: { equipment: string; location: string; risk: number; maintenance: string }[];
+  summary: { model: string; lastUpdated: string; recordsUsed: number; narrative?: string; recommendations?: string[] };
+}
+
+export interface AssistantSummaryPayload {
+  summary: string;
+  recommendations: string[];
+  generatedAt: string;
+  recordsUsed: number;
+}
+
+export interface AiModelStatusPayload {
+  service: string;
+  mode: string;
+  models: { name: string; sizeBytes: number; modifiedAt: string }[];
+  capabilities?: string[];
+  generatedAt?: string;
+  message?: string;
+}
+
 export async function getCommunicationsApi() {
   return apiRequest<CommunicationPayload>("/api/v1/operations/communications");
 }
@@ -51,6 +108,7 @@ export async function sendCommunicationApi(payload: {
   channel: string;
   recipient: string;
   content: string;
+  recipientTarget?: "SUPERVISOR" | "CUSTOMER" | "BOTH";
 }) {
   return apiRequest<CommunicationItem>("/api/v1/operations/communications/send", {
     method: "POST",
@@ -76,4 +134,27 @@ export async function getKnowledgeBaseApi() {
 
 export async function getResourcesApi() {
   return apiRequest<ResourcesPayload>("/api/v1/operations/resources");
+}
+
+export async function getAiClassificationApi() {
+  return apiRequest<AiClassificationPayload>("/api/v1/operations/ai/classification");
+}
+
+export async function saveClassificationOverrideApi(payload: { incidentId: string; overrideType: string }) {
+  return apiRequest<{ message: string }>("/api/v1/operations/ai/classification/override", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function getPredictiveApi() {
+  return apiRequest<PredictivePayload>("/api/v1/operations/predictive");
+}
+
+export async function getAssistantSummaryApi() {
+  return apiRequest<AssistantSummaryPayload>("/api/v1/operations/ai/assistant-summary");
+}
+
+export async function getAiModelStatusApi() {
+  return apiRequest<AiModelStatusPayload>("/api/v1/operations/ai/model-status");
 }

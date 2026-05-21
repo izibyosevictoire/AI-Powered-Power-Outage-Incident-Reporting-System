@@ -1,11 +1,37 @@
 
-  # Prototype creation
+ #### how to run my project 
 
-  This is a code bundle for Prototype creation. The original project is available at https://www.figma.com/design/zhTHZnxgOrL2SJETMR4jRZ/Prototype-creation.
+ cd "C:\Users\vizib\OneDrive\Documents\FINAL-YEAR-PROJECT\backend\service-registry"
+$env:Path += ";C:\Users\vizib\Downloads\apache-maven-3.9.15-bin\apache-maven-3.9.15\bin"
+mvn spring-boot:run
 
-  ## Running the code
+cd "C:\Users\vizib\OneDrive\Documents\FINAL-YEAR-PROJECT\backend\api-gateway"
+$env:Path += ";C:\Users\vizib\Downloads\apache-maven-3.9.15-bin\apache-maven-3.9.15\bin"
+mvn spring-boot:run
 
-  Run `npm i` to install the dependencies.
 
-  Run `npm run dev` to start the development server.
-  
+  cd "C:\Users\vizib\OneDrive\Documents\FINAL-YEAR-PROJECT\backend\incident-service"
+$env:INCIDENT_DB_HOST="localhost"
+$env:INCIDENT_DB_PORT="5432"
+$env:INCIDENT_DB_NAME="powergrid_incident"
+$env:INCIDENT_DB_USERNAME="postgres"
+$env:INCIDENT_DB_PASSWORD="12345"
+mvn spring-boot:run
+
+cd "C:\Users\vizib\OneDrive\Documents\FINAL-YEAR-PROJECT\backend\auth-service"
+$env:AUTH_DB_HOST="localhost"
+$env:AUTH_DB_PORT="5432"
+$env:AUTH_DB_NAME="powergrid_auth"
+$env:AUTH_DB_USERNAME="postgres"
+$env:AUTH_DB_PASSWORD="12345"
+mvn spring-boot:run
+
+$env:MAIL_ENABLED="true"
+$env:MAIL_HOST="smtp.gmail.com"
+$env:MAIL_PORT="587"
+$env:MAIL_USERNAME="vizibyose@gmail.com"
+$env:MAIL_PASSWORD="ryqyjmtoqlhvkibv"
+$env:MAIL_FROM="vizibyose@gmail.com"
+$env:MAIL_FROM_NAME="PowerGrid"
+$env:AUTH_USERS_ENDPOINT="http://localhost:8080/api/v1/auth/users"
+mvn spring-boot:run

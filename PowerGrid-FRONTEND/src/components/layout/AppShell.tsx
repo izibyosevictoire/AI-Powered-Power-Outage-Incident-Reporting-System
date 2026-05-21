@@ -31,6 +31,7 @@ function getPageTitle(pathname: string) {
 function UserBadge() {
   const { user } = useAuth();
   if (!user) return null;
+  const displayRole = user.role === "staff" ? "technician" : user.role;
   const initials = user.name
     .split(" ")
     .map((word) => word[0])
@@ -45,7 +46,7 @@ function UserBadge() {
       </div>
       <div className="min-w-0">
         <p className="truncate text-sm font-medium text-white">{user.name}</p>
-        <p className="truncate text-xs capitalize text-blue-100">{user.role}</p>
+        <p className="truncate text-xs capitalize text-blue-100">{displayRole}</p>
       </div>
     </div>
   );

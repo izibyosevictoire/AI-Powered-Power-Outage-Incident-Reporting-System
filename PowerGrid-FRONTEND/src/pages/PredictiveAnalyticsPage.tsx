@@ -1,3 +1,4 @@
+import { useEffect, useMemo, useState } from "react";
 import {
   CartesianGrid,
   Legend,
@@ -10,32 +11,102 @@ import {
 } from "recharts";
 import { PageHeader } from "../components/common/PageHeader";
 import { SurfaceCard } from "../components/common/SurfaceCard";
-
-const forecastData = [
-  { period: "W1", historical: 85, predicted: null },
-  { period: "W2", historical: 92, predicted: null },
-  { period: "W3", historical: 78, predicted: null },
-  { period: "W4", historical: 88, predicted: null },
-  { period: "W5", historical: null, predicted: 82 },
-  { period: "W6", historical: null, predicted: 95 },
-  { period: "W7", historical: null, predicted: 89 },
-  { period: "W8", historical: null, predicted: 91 },
-];
-
-const riskAreas = [
-  { area: "Gasabo - Kimironko", risk: "High", probability: 85, factor: "Aging infrastructure + rain forecast" },
-  { area: "Musanze - Downtown", risk: "High", probability: 78, factor: "Transformer stress trend" },
-  { area: "Kicukiro - Gikondo", risk: "Medium", probability: 62, factor: "Demand spikes at peak hours" },
-  { area: "Nyarugenge - CBD", risk: "Low", probability: 28, factor: "Recent preventive maintenance" },
-];
-
-const equipmentRisk = [
-  { equipment: "Transformer T-1045", location: "Kimironko", risk: 92, maintenance: "Overdue" },
-  { equipment: "Distribution Line DL-234", location: "Remera", risk: 78, maintenance: "2 weeks" },
-  { equipment: "Transformer T-892", location: "Gikondo", risk: 65, maintenance: "1 month" },
-];
+import { getAiModelStatusApi, getAssistantSummaryApi, getPredictiveApi } from "../lib/operationsApi";
 
 export function PredictiveAnalyticsPage() {
+  const [forecastData, setForecastData] = useState<{ period: string; historical: number | null; predicted: number | null }[]>([]);
+  const [riskAreas, setRiskAreas] = useState<{ area: string; risk: "High" | "Medium" | "Low"; probability: number; factor: string }[]>([]);
+  const [equipmentRisk, setEquipmentRisk] = useState<{ equipment: string; location: string; risk: number; maintenance: string }[]>([]);
+  const [horizon, setHorizon] = useState("4");
+  const [scenario, setScenario] = useState<"Baseline" | "High Rainfall" | "High Demand">("Baseline");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [assistantSummary, setAssistantSummary] = useState("");
+  const [assistantRecommendations, setAssistantRecommendations] = useState<string[]>([]);
+  const [modelStatus, setModelStatus] = useState<{ mode: string; modelNames: string[]; message?: string }>({
+    mode: "unknown",
+    modelNames: [],
+  });
+
+  useEffect(() => {
+    let mounted = true;
+    (async () => {
+      try {
+        setLoading(true);
+        setError("");
+        const payload = await getPredictiveApi();
+        if (!mounted) return;
+        setForecastData(payload.forecastData);
+        setRiskAreas(payload.riskAreas);
+        setEquipmentRisk(payload.equipmentRisk);
+        setAssistantSummary(payload.summary?.narrative ?? "");
+        setAssistantRecommendations(payload.summary?.recommendations ?? []);
+        try {
+          const assistant = await getAssistantSummaryApi();
+          if (!mounted) return;
+          setAssistantSummary(assistant.summary);
+          setAssistantRecommendations(assistant.recommendations);
+        } catch {
+          // Keep predictive summary fallback when assistant endpoint is unavailable.
+        }
+        try {
+          const status = await getAiModelStatusApi();
+          if (!mounted) return;
+          setModelStatus({
+            mode: status.mode,
+            modelNames: status.models.map((m) => m.name),
+            message: status.message,
+          });
+        } catch {
+          // Keep page functional even if model status endpoint is unavailable.
+        }
+      } catch (loadError) {
+        if (mounted) setError(loadError instanceof Error ? loadError.message : "Unable to load predictive analytics.");
+      } finally {
+        if (mounted) setLoading(false);
+      }
+    })();
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const scenarioFactor = scenario === "High Rainfall" ? 1.18 : scenario === "High Demand" ? 1.1 : 1;
+  const adjustedForecast = useMemo(
+    () =>
+      forecastData.map((row) => ({
+        ...row,
+        predicted: row.predicted == null ? null : Math.round(row.predicted * scenarioFactor),
+      })),
+    [forecastData, scenarioFactor],
+  );
+  const visibleForecast = useMemo(() => {
+    const horizonWeeks = Number(horizon);
+    return adjustedForecast.slice(0, 4 + horizonWeeks);
+  }, [adjustedForecast, horizon]);
+
+  const adjustedRiskAreas = useMemo(
+    () =>
+      riskAreas.map((area) => {
+        const adjustedProbability = Math.min(99, Math.round(area.probability * scenarioFactor));
+        return {
+          ...area,
+          probability: adjustedProbability,
+          risk: adjustedProbability >= 75 ? "High" : adjustedProbability >= 50 ? "Medium" : "Low",
+        };
+      }),
+    [riskAreas, scenarioFactor],
+  );
+
+  const adjustedEquipmentRisk = useMemo(
+    () =>
+      equipmentRisk.map((item) => ({
+        ...item,
+        risk: Math.min(99, Math.round(item.risk * (scenario === "High Demand" ? 1.12 : scenario === "High Rainfall" ? 1.06 : 1))),
+      })),
+    [equipmentRisk, scenario],
+  );
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -45,9 +116,11 @@ export function PredictiveAnalyticsPage() {
 
       <div className="grid gap-6 xl:grid-cols-[1.7fr_1fr]">
         <SurfaceCard title="Outage Forecast (Historical vs Predicted)">
+          {error ? <p className="mb-3 text-sm font-medium text-red-600">{error}</p> : null}
+          {loading ? <p className="text-sm text-gray-600">Loading predictive analytics...</p> : null}
           <div className="h-80">
             <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={forecastData}>
+              <LineChart data={visibleForecast}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
                 <XAxis dataKey="period" tickLine={false} axisLine={false} />
                 <YAxis tickLine={false} axisLine={false} />
@@ -64,22 +137,30 @@ export function PredictiveAnalyticsPage() {
           <div className="space-y-3">
             <div>
               <label className="mb-2 block text-sm font-medium text-gray-700">Forecast Horizon</label>
-              <select className="h-10 w-full rounded-lg border border-gray-300 px-3 text-sm">
-                <option>Next 4 weeks</option>
-                <option>Next 8 weeks</option>
-                <option>Next 12 weeks</option>
+              <select
+                value={horizon}
+                onChange={(event) => setHorizon(event.target.value)}
+                className="h-10 w-full rounded-lg border border-gray-300 px-3 text-sm"
+              >
+                <option value="4">Next 4 weeks</option>
+                <option value="8">Next 8 weeks</option>
+                <option value="12">Next 12 weeks</option>
               </select>
             </div>
             <div>
               <label className="mb-2 block text-sm font-medium text-gray-700">Scenario</label>
-              <select className="h-10 w-full rounded-lg border border-gray-300 px-3 text-sm">
-                <option>Baseline</option>
-                <option>High Rainfall</option>
-                <option>High Demand</option>
+              <select
+                value={scenario}
+                onChange={(event) => setScenario(event.target.value as "Baseline" | "High Rainfall" | "High Demand")}
+                className="h-10 w-full rounded-lg border border-gray-300 px-3 text-sm"
+              >
+                <option value="Baseline">Baseline</option>
+                <option value="High Rainfall">High Rainfall</option>
+                <option value="High Demand">High Demand</option>
               </select>
             </div>
-            <button className="w-full rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white">
-              Recalculate Forecast
+            <button disabled className="w-full rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-70">
+              Forecast Auto-Recalculated
             </button>
             <button className="w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700">
               Export Prediction Results
@@ -89,9 +170,29 @@ export function PredictiveAnalyticsPage() {
       </div>
 
       <div className="grid gap-6 xl:grid-cols-2">
+        <SurfaceCard title="AI Operations Assistant">
+          {assistantSummary ? <p className="text-sm text-gray-700">{assistantSummary}</p> : <p className="text-sm text-gray-600">No assistant summary available yet.</p>}
+          <p className="mt-2 text-xs text-gray-500">
+            AI mode: <span className="font-semibold text-gray-700">{modelStatus.mode}</span>
+          </p>
+          {modelStatus.modelNames.length > 0 ? (
+            <p className="mt-1 text-xs text-gray-500">Loaded models: {modelStatus.modelNames.join(", ")}</p>
+          ) : null}
+          {modelStatus.message ? <p className="mt-1 text-xs text-amber-700">{modelStatus.message}</p> : null}
+          {assistantRecommendations.length > 0 ? (
+            <div className="mt-3 space-y-2">
+              {assistantRecommendations.map((item) => (
+                <p key={item} className="rounded-lg border border-blue-100 bg-blue-50 px-3 py-2 text-xs text-blue-800">
+                  {item}
+                </p>
+              ))}
+            </div>
+          ) : null}
+        </SurfaceCard>
+
         <SurfaceCard title="High-Risk Areas">
           <div className="space-y-3">
-            {riskAreas.map((area) => (
+            {adjustedRiskAreas.map((area) => (
               <div key={area.area} className="rounded-lg border border-gray-200 p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="font-semibold text-gray-900">{area.area}</p>
@@ -116,7 +217,7 @@ export function PredictiveAnalyticsPage() {
 
         <SurfaceCard title="Equipment Risk Ranking">
           <div className="space-y-3">
-            {equipmentRisk.map((item) => (
+            {adjustedEquipmentRisk.map((item) => (
               <div key={item.equipment} className="rounded-lg border border-gray-200 p-4">
                 <p className="font-semibold text-gray-900">{item.equipment}</p>
                 <p className="mt-1 text-sm text-gray-600">{item.location}</p>

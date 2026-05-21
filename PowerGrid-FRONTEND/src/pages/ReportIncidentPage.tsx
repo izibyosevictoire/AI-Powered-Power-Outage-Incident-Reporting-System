@@ -1,9 +1,10 @@
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import { PageHeader } from "../components/common/PageHeader";
 import { SurfaceCard } from "../components/common/SurfaceCard";
 import { createIncidentApi } from "../lib/incidentApi";
 import { useAuth } from "../hooks/useAuth";
+import { buildRwandaLocationLabel, getCells, getDistricts, getProvinces, getSectors, getVillages } from "../lib/rwandaLocation";
 
 const MAX_ATTACHMENTS = 5;
 const MAX_FILE_SIZE_MB = 10;
@@ -23,6 +24,9 @@ export function ReportIncidentPage() {
   const [incidentType, setIncidentType] = useState("");
   const [province, setProvince] = useState("");
   const [district, setDistrict] = useState("");
+  const [sector, setSector] = useState("");
+  const [cell, setCell] = useState("");
+  const [village, setVillage] = useState("");
   const [streetAddress, setStreetAddress] = useState("");
   const [description, setDescription] = useState("");
   const [incidentDate, setIncidentDate] = useState("");
@@ -30,6 +34,11 @@ export function ReportIncidentPage() {
   const [contactName, setContactName] = useState(user?.name ?? "");
   const [contactPhone, setContactPhone] = useState(user?.phone ?? "");
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const provinceOptions = useMemo(() => getProvinces(), []);
+  const districtOptions = useMemo(() => getDistricts(province), [province]);
+  const sectorOptions = useMemo(() => getSectors(province, district), [province, district]);
+  const cellOptions = useMemo(() => getCells(province, district, sector), [province, district, sector]);
+  const villageOptions = useMemo(() => getVillages(province, district, sector, cell), [province, district, sector, cell]);
 
   const handleFilesChange = (files: FileList | null) => {
     if (!files) return;
@@ -90,13 +99,21 @@ export function ReportIncidentPage() {
             try {
               const response = await createIncidentApi({
                 incidentType,
-                location: `${streetAddress}, ${district}, ${province}`,
+                location: buildRwandaLocationLabel({
+                  streetAddress,
+                  province,
+                  district,
+                  sector,
+                  cell,
+                  village,
+                }),
                 district,
                 description,
                 occurredAt: new Date(timestamp).toISOString(),
                 affectedCustomers: 1,
                 reporterName: contactName || user?.name || "Anonymous",
                 reporterEmail: user?.email || `${contactPhone || "anonymous"}@local.invalid`,
+                attachments,
               });
               setSubmittedId(response.id);
             } catch (error) {
@@ -119,19 +136,112 @@ export function ReportIncidentPage() {
             </div>
             <div>
               <label className="mb-2 block text-sm font-medium text-gray-700">Province *</label>
-              <select value={province} onChange={(event) => setProvince(event.target.value)} className="h-10 w-full rounded-lg border border-gray-300 px-3 text-sm text-gray-700" required>
+              <select
+                value={province}
+                onChange={(event) => {
+                  setProvince(event.target.value);
+                  setDistrict("");
+                  setSector("");
+                  setCell("");
+                  setVillage("");
+                }}
+                className="h-10 w-full rounded-lg border border-gray-300 px-3 text-sm text-gray-700"
+                required
+              >
                 <option value="">Select province</option>
-                <option>Kigali</option>
-                <option>Northern Province</option>
-                <option>Southern Province</option>
+                {provinceOptions.map((item) => (
+                  <option key={item} value={item}>
+                    {item}
+                  </option>
+                ))}
               </select>
             </div>
           </div>
 
-          <div className="grid gap-4 md:grid-cols-2">
-            <input value={district} onChange={(event) => setDistrict(event.target.value)} className="h-10 rounded-lg border border-gray-300 px-3 text-sm text-gray-700" placeholder="District *" required />
-            <input value={streetAddress} onChange={(event) => setStreetAddress(event.target.value)} className="h-10 rounded-lg border border-gray-300 px-3 text-sm text-gray-700" placeholder="Street address *" required />
-          </div>
+          {province ? (
+            <div className="grid gap-4 md:grid-cols-1">
+              <select
+                value={district}
+                onChange={(event) => {
+                  setDistrict(event.target.value);
+                  setSector("");
+                  setCell("");
+                  setVillage("");
+                }}
+                className="h-10 rounded-lg border border-gray-300 px-3 text-sm text-gray-700"
+                required
+              >
+                <option value="">Select district</option>
+                {districtOptions.map((item) => (
+                  <option key={item} value={item}>
+                    {item}
+                  </option>
+                ))}
+              </select>
+            </div>
+          ) : null}
+
+          {district ? (
+            <div className="grid gap-4 md:grid-cols-1">
+              <select
+                value={sector}
+                onChange={(event) => {
+                  setSector(event.target.value);
+                  setCell("");
+                  setVillage("");
+                }}
+                className="h-10 rounded-lg border border-gray-300 px-3 text-sm text-gray-700"
+                required
+              >
+                <option value="">Select sector</option>
+                {sectorOptions.map((item) => (
+                  <option key={item} value={item}>
+                    {item}
+                  </option>
+                ))}
+              </select>
+            </div>
+          ) : null}
+
+          {sector ? (
+            <div className="grid gap-4 md:grid-cols-1">
+              <select
+                value={cell}
+                onChange={(event) => {
+                  setCell(event.target.value);
+                  setVillage("");
+                }}
+                className="h-10 rounded-lg border border-gray-300 px-3 text-sm text-gray-700"
+                required
+              >
+                <option value="">Select cell</option>
+                {cellOptions.map((item) => (
+                  <option key={item} value={item}>
+                    {item}
+                  </option>
+                ))}
+              </select>
+            </div>
+          ) : null}
+
+          {cell ? (
+            <div className="grid gap-4 md:grid-cols-2">
+              <select
+                value={village}
+                onChange={(event) => setVillage(event.target.value)}
+                className="h-10 rounded-lg border border-gray-300 px-3 text-sm text-gray-700"
+                required
+              >
+                <option value="">Select village</option>
+                {villageOptions.map((item) => (
+                  <option key={item} value={item}>
+                    {item}
+                  </option>
+                ))}
+              </select>
+              <input value={streetAddress} onChange={(event) => setStreetAddress(event.target.value)} className="h-10 rounded-lg border border-gray-300 px-3 text-sm text-gray-700" placeholder="Street / nearest landmark (optional)" />
+            </div>
+          ) : null}
 
           <textarea
             value={description}

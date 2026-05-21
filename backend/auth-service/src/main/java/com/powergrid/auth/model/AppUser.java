@@ -45,6 +45,15 @@ public class AppUser {
     @Column(length = 120)
     private String region;
 
+    @Column
+    private Boolean emailVerified;
+
+    @Column(length = 6)
+    private String emailVerificationCode;
+
+    @Column
+    private OffsetDateTime emailVerificationExpiresAt;
+
     @Column(nullable = false)
     private OffsetDateTime createdAt;
 
@@ -130,4 +139,29 @@ public class AppUser {
     public OffsetDateTime getUpdatedAt() {
         return updatedAt;
     }
+
+    public Boolean getEmailVerified() {
+        return emailVerified;
+    }
+
+    public void setEmailVerified(Boolean emailVerified) {
+        this.emailVerified = emailVerified;
+    }
+
+    public String getEmailVerificationCode() {
+        return emailVerificationCode;
+    }
+
+    public void setEmailVerificationCode(String emailVerificationCode) {
+        this.emailVerificationCode = emailVerificationCode;
+    }
+
+    public OffsetDateTime getEmailVerificationExpiresAt() {
+        return emailVerificationExpiresAt;
+    }
+
+    public void setEmailVerificationExpiresAt(OffsetDateTime emailVerificationExpiresAt) {
+        this.emailVerificationExpiresAt = emailVerificationExpiresAt;
+    }
+
 }

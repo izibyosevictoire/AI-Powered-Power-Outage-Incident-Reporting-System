@@ -1,23 +1,24 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
-import { AlertCircle, Facebook, Globe, Twitter, Zap } from "lucide-react";
+import { AlertCircle, Zap } from "lucide-react";
 import { useAuth } from "../hooks/useAuth";
 import type { UserRole } from "../types/app";
 
 export function RegisterPage() {
   const navigate = useNavigate();
-  const { isAuthenticated, register } = useAuth();
+  const { isAuthenticated, register, verifyEmail, resendVerification } = useAuth();
   const [role, setRole] = useState("customer");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
-  const [department, setDepartment] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState("");
-  const [region, setRegion] = useState("");
+  const [info, setInfo] = useState("");
+  const [pendingVerificationEmail, setPendingVerificationEmail] = useState("");
+  const [verificationCode, setVerificationCode] = useState("");
 
   const strength = password.length >= 12 ? "Strong" : password.length >= 8 ? "Medium" : "Weak";
   const strengthColor =
@@ -53,30 +54,12 @@ export function RegisterPage() {
             <h1 className="text-2xl font-bold">Hello!</h1>
             <p className="mt-2 text-sm text-blue-100">We are glad to see you :)</p>
 
-            <div className="mt-4 flex items-center gap-2">
-              <button type="button" className="inline-flex h-9 items-center gap-2 rounded-full border border-blue-200/50 px-3 text-[11px] font-medium text-blue-50 hover:bg-white/10">
-                <Globe className="h-3.5 w-3.5" />
-                Sign up with Google
-              </button>
-              <button type="button" className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-blue-200/50 text-blue-50 hover:bg-white/10">
-                <Facebook className="h-4 w-4" />
-              </button>
-              <button type="button" className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-blue-200/50 text-blue-50 hover:bg-white/10">
-                <Twitter className="h-4 w-4" />
-              </button>
-            </div>
-
-            <div className="my-4 flex items-center gap-3">
-              <div className="h-px flex-1 bg-blue-200/40" />
-              <span className="text-xs text-blue-100">Or</span>
-              <div className="h-px flex-1 bg-blue-200/40" />
-            </div>
-
             <form
               className="space-y-3"
               onSubmit={async (event) => {
                 event.preventDefault();
                 setError("");
+                setInfo("");
                 if (password.length < 8) {
                   setError("Password must be at least 8 characters.");
                   return;
@@ -92,15 +75,15 @@ export function RegisterPage() {
                   password,
                   role: role as UserRole,
                   phone,
-                  region,
-                  department,
                 });
                 if (!result.ok) {
                   setError(result.message ?? "Unable to create account.");
                   setIsSubmitting(false);
                   return;
                 }
-                navigate("/login");
+                setPendingVerificationEmail(result.email ?? email);
+                setInfo("Account created. Check your email for a 6-digit verification code.");
+                setIsSubmitting(false);
               }}
             >
               {error ? (
@@ -108,6 +91,7 @@ export function RegisterPage() {
                   <span className="inline-flex items-center gap-2"><AlertCircle className="h-4 w-4" />{error}</span>
                 </p>
               ) : null}
+              {info ? <p className="rounded-lg border border-blue-300/40 bg-blue-500/10 px-3 py-2 text-sm text-blue-100">{info}</p> : null}
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-2">
@@ -136,15 +120,13 @@ export function RegisterPage() {
                 <input value={phone} onChange={(event) => setPhone(event.target.value)} className="h-11 rounded-full border border-blue-200/60 bg-transparent px-4 text-sm text-white placeholder:text-blue-100/70 focus:outline-none focus:ring-2 focus:ring-blue-100/40" placeholder="Phone number" required />
               </div>
 
-              <div className="grid gap-4 sm:grid-cols-3">
+              <div className="grid gap-4 sm:grid-cols-1">
                 <select value={role} onChange={(event) => setRole(event.target.value)} className="h-11 rounded-full border border-blue-200/60 bg-transparent px-4 text-xs text-white focus:outline-none focus:ring-2 focus:ring-blue-100/40">
                   <option className="text-gray-900" value="customer">Customer</option>
-                  <option className="text-gray-900" value="staff">Staff</option>
+                  <option className="text-gray-900" value="staff">Technician</option>
                   <option className="text-gray-900" value="supervisor">Supervisor</option>
                   <option className="text-gray-900" value="administrator">Admin</option>
                 </select>
-                <input value={department} onChange={(event) => setDepartment(event.target.value)} className="h-11 rounded-full border border-blue-200/60 bg-transparent px-4 text-sm text-white placeholder:text-blue-100/70 focus:outline-none focus:ring-2 focus:ring-blue-100/40" placeholder="Department" />
-                <input value={region} onChange={(event) => setRegion(event.target.value)} className="h-11 rounded-full border border-blue-200/60 bg-transparent px-4 text-sm text-white placeholder:text-blue-100/70 focus:outline-none focus:ring-2 focus:ring-blue-100/40" placeholder="Region" />
               </div>
 
               <div className="flex items-start gap-2 text-sm text-blue-100">
@@ -165,6 +147,55 @@ export function RegisterPage() {
               >
                 {isSubmitting ? "Creating Account..." : "Sign Up"}
               </button>
+
+              {pendingVerificationEmail ? (
+                <div className="space-y-2 rounded-lg border border-blue-300/40 bg-blue-500/10 p-3">
+                  <p className="text-sm text-blue-100">
+                    Verify <span className="font-semibold text-white">{pendingVerificationEmail}</span> to activate login.
+                  </p>
+                  <input
+                    value={verificationCode}
+                    onChange={(event) => setVerificationCode(event.target.value)}
+                    className="h-10 w-full rounded-full border border-blue-200/60 bg-transparent px-4 text-sm text-white placeholder:text-blue-100/70 focus:outline-none focus:ring-2 focus:ring-blue-100/40"
+                    placeholder="Enter 6-digit code"
+                    maxLength={6}
+                  />
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        setError("");
+                        setInfo("");
+                        const result = await verifyEmail(pendingVerificationEmail, verificationCode.trim());
+                        if (!result.ok) {
+                          setError(result.message ?? "Unable to verify email.");
+                          return;
+                        }
+                        setInfo(result.message ?? "Email verified. You can now sign in.");
+                        navigate("/login");
+                      }}
+                      className="rounded-full bg-white px-4 py-2 text-xs font-semibold text-[#005BAA]"
+                    >
+                      Verify Email
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        setError("");
+                        const result = await resendVerification(pendingVerificationEmail);
+                        if (!result.ok) {
+                          setError(result.message ?? "Unable to resend verification code.");
+                          return;
+                        }
+                        setInfo(result.message ?? "Verification code sent.");
+                      }}
+                      className="rounded-full border border-blue-200/60 px-4 py-2 text-xs font-semibold text-white"
+                    >
+                      Resend Code
+                    </button>
+                  </div>
+                </div>
+              ) : null}
 
               <p className="text-center text-sm text-blue-100">
                 Already registered?{" "}

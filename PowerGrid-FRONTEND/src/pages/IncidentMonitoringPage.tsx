@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { PageHeader } from "../components/common/PageHeader";
 import { SurfaceCard } from "../components/common/SurfaceCard";
 import { listIncidentsApi, updateIncidentStatusApi } from "../lib/incidentApi";
+import { downloadSimplePdf } from "../lib/pdfExport";
 import type { Incident } from "../types/app";
 
 const statusSteps = ["Reported", "Verified", "Assigned", "In Progress", "Resolved", "Closed"];
@@ -14,6 +15,7 @@ export function IncidentMonitoringPage() {
   const [statusFilter, setStatusFilter] = useState("all");
   const [selectedId, setSelectedId] = useState("");
   const [nextStatus, setNextStatus] = useState<Incident["status"]>("Reported");
+  const [reportScope, setReportScope] = useState<"selected" | "all">("all");
 
   useEffect(() => {
     let mounted = true;
@@ -60,11 +62,68 @@ export function IncidentMonitoringPage() {
     return { id: incident.id, responseTarget, responseActual, resolutionTarget, resolutionActual };
   });
 
+  const performanceRows = useMemo(() => {
+    const tracked = incidents.filter((item) => item.assignedTo && item.assignedTo !== "Unassigned");
+    const grouped = new Map<string, Incident[]>();
+    for (const incident of tracked) {
+      const key = incident.assignedTo;
+      const existing = grouped.get(key) ?? [];
+      existing.push(incident);
+      grouped.set(key, existing);
+    }
+    return Array.from(grouped.entries())
+      .map(([assignee, rows]) => {
+        const total = rows.length;
+        const resolved = rows.filter((item) => item.status === "Resolved" || item.status === "Closed").length;
+        const active = rows.filter((item) => item.status !== "Resolved" && item.status !== "Closed").length;
+        const avgAffectedCustomers = Math.round(rows.reduce((sum, item) => sum + item.affectedCustomers, 0) / total);
+        const completionRate = Math.round((resolved / total) * 100);
+        return { assignee, total, resolved, active, avgAffectedCustomers, completionRate };
+      })
+      .sort((a, b) => b.completionRate - a.completionRate);
+  }, [incidents]);
+
+  function generateOperationalReport() {
+    const selected = incidents.find((item) => item.id === selectedId);
+    const rows = reportScope === "selected" && selected ? [selected] : incidents;
+    const reportLabel = reportScope === "selected" ? `Incident ${selected?.id ?? "N/A"}` : "All Incidents";
+    const lines = [
+      `Scope: ${reportLabel}`,
+      `Generated at: ${new Date().toLocaleString()}`,
+      `Total incidents in report: ${rows.length}`,
+      "",
+      ...rows.flatMap((incident) => [
+        `${incident.id} | ${incident.type}`,
+        `Location: ${incident.location}`,
+        `District: ${incident.district} | Priority: ${incident.priority} | Status: ${incident.status}`,
+        `Assigned to: ${incident.assignedTo} | Affected customers: ${incident.affectedCustomers}`,
+        `Reported by: ${incident.reportedBy} (${incident.reporterEmail})`,
+        "",
+      ]),
+    ];
+    downloadSimplePdf("operational-report.pdf", "PowerGrid Operational Report", lines);
+  }
+
   return (
     <div className="space-y-6">
       <PageHeader
         title="Incident Monitoring & Tracking"
         subtitle="Lifecycle monitoring, status transitions, assignment visibility, and SLA control."
+        actions={
+          <div className="flex items-center gap-2">
+            <select
+              value={reportScope}
+              onChange={(event) => setReportScope(event.target.value as "selected" | "all")}
+              className="h-10 rounded-lg border border-gray-300 bg-white px-3 text-sm"
+            >
+              <option value="all">All incidents report</option>
+              <option value="selected">Selected incident report</option>
+            </select>
+            <button onClick={generateOperationalReport} className="rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white">
+              Generate Operational Report
+            </button>
+          </div>
+        }
       />
 
       <SurfaceCard title="Incident Operations Console">
@@ -202,6 +261,24 @@ export function IncidentMonitoringPage() {
               </div>
             );
           })}
+        </div>
+      </SurfaceCard>
+
+      <SurfaceCard title="Team / Technician Performance">
+        <div className="space-y-3">
+          {performanceRows.map((row) => (
+            <div key={row.assignee} className="rounded-lg border border-gray-200 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="font-semibold text-gray-900">{row.assignee}</p>
+                <span className="rounded-md bg-blue-100 px-2 py-1 text-xs font-medium text-blue-700">{row.completionRate}% completion</span>
+              </div>
+              <p className="mt-1 text-sm text-gray-700">
+                Total assigned: {row.total} · Resolved/Closed: {row.resolved} · Active: {row.active}
+              </p>
+              <p className="text-sm text-gray-600">Average customers affected: {row.avgAffectedCustomers}</p>
+            </div>
+          ))}
+          {performanceRows.length === 0 ? <p className="text-sm text-gray-500">No assigned incident performance data available yet.</p> : null}
         </div>
       </SurfaceCard>
     </div>

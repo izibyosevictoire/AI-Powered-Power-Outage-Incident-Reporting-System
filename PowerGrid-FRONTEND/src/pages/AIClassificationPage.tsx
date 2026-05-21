@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Bar,
   BarChart,
@@ -13,56 +13,47 @@ import {
 } from "recharts";
 import { PageHeader } from "../components/common/PageHeader";
 import { SurfaceCard } from "../components/common/SurfaceCard";
+import { getAiClassificationApi, saveClassificationOverrideApi, type ClassificationQueueItem } from "../lib/operationsApi";
 
-const queue = [
-  {
-    id: "INC-2024-0032",
-    text: "Complete power loss in Kimironko, traffic lights and homes affected.",
-    predictedType: "Power Outage",
-    confidence: 0.93,
-    priority: "High",
-    probableCause: "Equipment Failure",
-    affectedEstimate: 245,
-  },
-  {
-    id: "INC-2024-0031",
-    text: "Unstable voltage observed on multiple feeder lines in Remera.",
-    predictedType: "Voltage Fluctuation",
-    confidence: 0.87,
-    priority: "Medium",
-    probableCause: "Operational",
-    affectedEstimate: 78,
-  },
-  {
-    id: "INC-2024-0030",
-    text: "Transformer noise and outage in Musanze downtown.",
-    predictedType: "Transformer Issue",
-    confidence: 0.95,
-    priority: "Critical",
-    probableCause: "Equipment Failure",
-    affectedEstimate: 532,
-  },
-];
-
-const distribution = [
-  { name: "Power Outage", value: 45, color: "#2563eb" },
-  { name: "Voltage Fluctuation", value: 25, color: "#f59e0b" },
-  { name: "Line Fault", value: 15, color: "#ef4444" },
-  { name: "Transformer", value: 10, color: "#8b5cf6" },
-  { name: "Meter Issue", value: 5, color: "#3b82f6" },
-];
-
-const modelPerformance = [
-  { week: "W1", precision: 81, recall: 78 },
-  { week: "W2", precision: 84, recall: 80 },
-  { week: "W3", precision: 86, recall: 82 },
-  { week: "W4", precision: 89, recall: 85 },
-];
+const COLORS = ["#2563eb", "#f59e0b", "#ef4444", "#8b5cf6", "#3b82f6", "#10b981", "#14b8a6"];
 
 export function AIClassificationPage() {
-  const [selectedIncident, setSelectedIncident] = useState(queue[0].id);
+  const [queue, setQueue] = useState<ClassificationQueueItem[]>([]);
+  const [distribution, setDistribution] = useState<{ name: string; value: number; color: string }[]>([]);
+  const [modelPerformance, setModelPerformance] = useState<{ week: string; precision: number; recall: number }[]>([]);
+  const [selectedIncident, setSelectedIncident] = useState("");
   const [overrideType, setOverrideType] = useState("");
-  const active = queue.find((item) => item.id === selectedIncident) ?? queue[0];
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [saveMessage, setSaveMessage] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    let mounted = true;
+    (async () => {
+      try {
+        setLoading(true);
+        setError("");
+        const payload = await getAiClassificationApi();
+        if (!mounted) return;
+        setQueue(payload.queue);
+        setModelPerformance(payload.modelPerformance);
+        setDistribution(payload.distribution.map((item, idx) => ({ ...item, color: COLORS[idx % COLORS.length] })));
+        if (payload.queue.length > 0) {
+          setSelectedIncident(payload.queue[0].id);
+        }
+      } catch (loadError) {
+        if (mounted) setError(loadError instanceof Error ? loadError.message : "Unable to load AI classification data.");
+      } finally {
+        if (mounted) setLoading(false);
+      }
+    })();
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const active = useMemo(() => queue.find((item) => item.id === selectedIncident) ?? queue[0], [queue, selectedIncident]);
 
   return (
     <div className="space-y-6">
@@ -73,6 +64,9 @@ export function AIClassificationPage() {
 
       <div className="grid gap-6 xl:grid-cols-[1.6fr_1fr]">
         <SurfaceCard title="Classification Queue" subtitle="Review model outputs before dispatch and triage decisions.">
+          {error ? <p className="mb-3 text-sm font-medium text-red-600">{error}</p> : null}
+          {loading ? <p className="text-sm text-gray-600">Loading classification queue...</p> : null}
+          {!loading && queue.length === 0 ? <p className="text-sm text-gray-600">No incidents available for AI classification.</p> : null}
           <div className="space-y-3">
             {queue.map((incident) => (
               <button
@@ -89,7 +83,7 @@ export function AIClassificationPage() {
                     Confidence {(incident.confidence * 100).toFixed(0)}%
                   </p>
                 </div>
-                <p className="mt-1 text-sm text-gray-700">{incident.predictedType}</p>
+                <p className="mt-1 text-sm text-gray-700">{incident.effectiveType}</p>
                 <p className="mt-1 text-xs text-gray-600 line-clamp-2">{incident.text}</p>
               </button>
             ))}
@@ -97,16 +91,24 @@ export function AIClassificationPage() {
         </SurfaceCard>
 
         <SurfaceCard title="Classification Result">
+          {!active ? <p className="text-sm text-gray-600">Select an incident to view AI result.</p> : null}
+          {active ? (
           <div className="space-y-4">
             <div className="rounded-lg border border-gray-200 p-4">
               <p className="text-xs uppercase tracking-wide text-gray-500">Incident</p>
               <p className="mt-1 text-sm font-semibold text-gray-900">{active.id}</p>
               <p className="mt-3 text-xs uppercase tracking-wide text-gray-500">Predicted Type</p>
               <p className="mt-1 text-sm text-gray-900">{active.predictedType}</p>
+              <p className="mt-3 text-xs uppercase tracking-wide text-gray-500">Effective Type</p>
+              <p className="mt-1 text-sm text-gray-900">{active.effectiveType}</p>
               <p className="mt-3 text-xs uppercase tracking-wide text-gray-500">Priority</p>
               <p className="mt-1 text-sm text-gray-900">{active.priority}</p>
               <p className="mt-3 text-xs uppercase tracking-wide text-gray-500">Probable Cause</p>
               <p className="mt-1 text-sm text-gray-900">{active.probableCause}</p>
+              <p className="mt-3 text-xs uppercase tracking-wide text-gray-500">ETA Prediction</p>
+              <p className="mt-1 text-sm text-gray-900">{active.etaMinutes} min</p>
+              <p className="mt-3 text-xs uppercase tracking-wide text-gray-500">SLA Breach Risk</p>
+              <p className="mt-1 text-sm text-gray-900">{active.slaBreachRiskPct}%</p>
             </div>
 
             <div>
@@ -133,11 +135,36 @@ export function AIClassificationPage() {
                 <option value="Transformer Issue">Transformer Issue</option>
                 <option value="Meter Issue">Meter Issue</option>
               </select>
-              <button className="w-full rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white">
-                Save Classification Decision
+              {saveMessage ? <p className="text-xs text-green-700">{saveMessage}</p> : null}
+              <button
+                disabled={saving}
+                onClick={async () => {
+                  if (!active) return;
+                  try {
+                    setSaving(true);
+                    setSaveMessage("");
+                    const response = await saveClassificationOverrideApi({
+                      incidentId: active.id,
+                      overrideType,
+                    });
+                    setSaveMessage(response.message);
+                    const refreshed = await getAiClassificationApi();
+                    setQueue(refreshed.queue);
+                    setDistribution(refreshed.distribution.map((item, idx) => ({ ...item, color: COLORS[idx % COLORS.length] })));
+                    setModelPerformance(refreshed.modelPerformance);
+                  } catch (saveError) {
+                    setSaveMessage(saveError instanceof Error ? saveError.message : "Unable to save override.");
+                  } finally {
+                    setSaving(false);
+                  }
+                }}
+                className="w-full rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-70"
+              >
+                {saving ? "Saving..." : "Save Classification Decision"}
               </button>
             </div>
           </div>
+          ) : null}
         </SurfaceCard>
       </div>
 

@@ -21,6 +21,7 @@ services:
       - service-registry
       - auth-service
       - incident-service
+      - ai-service
     ports:
       - "8080:8080"
     environment:
@@ -45,6 +46,13 @@ services:
       AUTH_DB_USERNAME: postgres
       AUTH_DB_PASSWORD: postgres
       EUREKA_DEFAULT_ZONE: http://service-registry:8761/eureka/
+      MAIL_HOST: ${MAIL_HOST:smtp.gmail.com}
+      MAIL_PORT: ${MAIL_PORT:587}
+      MAIL_USERNAME: ${MAIL_USERNAME:vizibyose@gmail.com}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:}
+      MAIL_FROM: ${MAIL_FROM:vizibyose@gmail.com}
+      MAIL_FROM_NAME: ${MAIL_FROM_NAME:PowerGrid}
+      AUTH_EMAIL_VERIFICATION_ENABLED: ${AUTH_EMAIL_VERIFICATION_ENABLED:true}
 
   incident-service:
     build:
@@ -56,6 +64,8 @@ services:
         condition: service_healthy
       service-registry:
         condition: service_started
+      ai-service:
+        condition: service_started
     ports:
       - "8082:8082"
     environment:
@@ -64,6 +74,24 @@ services:
       INCIDENT_DB_USERNAME: postgres
       INCIDENT_DB_PASSWORD: postgres
       EUREKA_DEFAULT_ZONE: http://service-registry:8761/eureka/
+      MAIL_ENABLED: ${MAIL_ENABLED:false}
+      MAIL_HOST: ${MAIL_HOST:smtp.gmail.com}
+      MAIL_PORT: ${MAIL_PORT:587}
+      MAIL_USERNAME: ${MAIL_USERNAME:vizibyose@gmail.com}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:}
+      MAIL_FROM: ${MAIL_FROM:vizibyose@gmail.com}
+      MAIL_FROM_NAME: ${MAIL_FROM_NAME:PowerGrid}
+      AUTH_USERS_ENDPOINT: ${AUTH_USERS_ENDPOINT:http://api-gateway:8080/api/v1/auth/users}
+      AI_ENABLED: ${AI_ENABLED:true}
+      AI_SERVICE_URL: ${AI_SERVICE_URL:http://ai-service:8090}
+
+  ai-service:
+    build:
+      context: .
+      dockerfile: ai-service/Dockerfile
+    container_name: powergrid-ai-service
+    ports:
+      - "8090:8090"
 
   auth-db:
     image: postgres:16

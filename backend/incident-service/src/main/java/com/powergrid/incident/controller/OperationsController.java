@@ -4,6 +4,7 @@ import com.powergrid.incident.service.OperationsService;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -36,7 +37,8 @@ public class OperationsController {
     }
 
     @GetMapping("/analytics")
-    public Map<String, Object> analytics() {
+    public Map<String, Object> analytics(@RequestHeader(value = "X-User-Email", required = false) String requesterEmail) {
+        operationsService.ensureAdministrator(requesterEmail);
         return operationsService.getAnalyticsData();
     }
 
@@ -48,5 +50,31 @@ public class OperationsController {
     @GetMapping("/resources")
     public Map<String, Object> resources() {
         return operationsService.getResourceDispatchData();
+    }
+
+    @GetMapping("/ai/classification")
+    public Map<String, Object> aiClassification() {
+        return operationsService.getAiClassificationData();
+    }
+
+    @PostMapping("/ai/classification/override")
+    public Map<String, Object> saveClassificationOverride(@RequestBody Map<String, String> payload) {
+        return operationsService.saveClassificationOverride(payload);
+    }
+
+    @GetMapping("/predictive")
+    public Map<String, Object> predictive(@RequestHeader(value = "X-User-Email", required = false) String requesterEmail) {
+        operationsService.ensureAdministrator(requesterEmail);
+        return operationsService.getPredictiveAnalyticsData();
+    }
+
+    @GetMapping("/ai/assistant-summary")
+    public Map<String, Object> assistantSummary() {
+        return operationsService.getAiAssistantSummary();
+    }
+
+    @GetMapping("/ai/model-status")
+    public Map<String, Object> aiModelStatus() {
+        return operationsService.getAiModelStatus();
     }
 }

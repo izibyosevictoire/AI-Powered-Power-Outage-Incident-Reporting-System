@@ -14,10 +14,32 @@ export class ApiError extends Error {
   }
 }
 
+interface StoredAuthUser {
+  email?: string;
+  role?: string;
+}
+
+function getRequesterHeaders() {
+  if (typeof window === "undefined") return {};
+  const saved = window.localStorage.getItem("powergrid-auth-user");
+  if (!saved) return {};
+  try {
+    const user = JSON.parse(saved) as StoredAuthUser;
+    const headers: Record<string, string> = {};
+    if (user.email) headers["X-User-Email"] = user.email;
+    if (user.role) headers["X-User-Role"] = user.role;
+    return headers;
+  } catch {
+    return {};
+  }
+}
+
 export async function apiRequest<T>(path: string, init?: RequestInit): Promise<T> {
+  const isFormData = typeof FormData !== "undefined" && init?.body instanceof FormData;
   const response = await fetch(`${API_BASE_URL}${path}`, {
     headers: {
-      "Content-Type": "application/json",
+      ...getRequesterHeaders(),
+      ...(isFormData ? {} : { "Content-Type": "application/json" }),
       ...(init?.headers ?? {}),
     },
     ...init,
