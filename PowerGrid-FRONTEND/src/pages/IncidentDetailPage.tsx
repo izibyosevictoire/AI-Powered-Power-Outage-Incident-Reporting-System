@@ -21,6 +21,15 @@ function attachmentFilename(url: string) {
   return url.split("/").pop() ?? "";
 }
 
+function statusPill(status: Incident["status"]) {
+  if (status === "Resolved") return "bg-blue-100 text-blue-800";
+  if (status === "In Progress") return "bg-blue-100 text-blue-800";
+  if (status === "Assigned") return "bg-purple-100 text-purple-800";
+  if (status === "Verified") return "bg-indigo-100 text-indigo-800";
+  if (status === "Closed") return "bg-gray-100 text-gray-700";
+  return "bg-amber-100 text-amber-800";
+}
+
 function buildDeadlineInfo(incident: Incident, nowTs: number) {
   const parsed = new Date(incident.reportedTime).getTime();
   if (Number.isNaN(parsed)) return { label: "Not available", tone: "slate" as const, dueAt: "" };
@@ -135,8 +144,10 @@ export function IncidentDetailPage() {
   if (!incident) return <p className="text-sm text-gray-600">Incident not found.</p>;
   const isTechnician = user?.role === "staff";
   const isCustomer = user?.role === "customer";
+  const canUpdateStatus = !isCustomer;
   const canAssignTeam = user?.role === "supervisor" || user?.role === "administrator";
   const canDeleteAttachments = user?.role === "staff" || user?.role === "supervisor" || user?.role === "administrator";
+  const activityTabs = (isCustomer ? ["timeline", "communications", "attachments"] : ["timeline", "communications", "attachments", "notes"]) as const;
 
   const deadlineInfo = buildDeadlineInfo(incident, deadlineNow);
 
@@ -159,14 +170,26 @@ export function IncidentDetailPage() {
   return (
     <div className="space-y-6">
       <button className="text-sm font-medium text-blue-600" onClick={() => navigate("/incidents")}>
-        ← Back to Incidents
+        {isCustomer ? "← Back to My Reports" : "← Back to Incidents"}
       </button>
+
+      {isCustomer ? (
+        <p className="rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-800">
+          Track your incident progress below. Status changes are handled by the response team.
+        </p>
+      ) : null}
 
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">{incident.id}</h1>
           <p className="text-base text-gray-700">{incident.type}</p>
+          {isCustomer ? (
+            <span className={`mt-2 inline-flex rounded-md px-2.5 py-1 text-xs font-semibold ${statusPill(incident.status)}`}>
+              {incident.status}
+            </span>
+          ) : null}
         </div>
+        {canUpdateStatus ? (
         <div className="flex gap-2">
           <button
             onClick={async () => {
@@ -200,6 +223,7 @@ export function IncidentDetailPage() {
             </button>
           ) : null}
         </div>
+        ) : null}
       </div>
 
       <div className="grid gap-6 xl:grid-cols-[2fr_1fr]">
@@ -242,26 +266,38 @@ export function IncidentDetailPage() {
                 <p className="text-sm font-medium text-gray-900">{incident.affectedCustomers}</p>
               </div>
             </div>
-            <div className={`mt-4 grid gap-3 ${canAssignTeam ? "md:grid-cols-2" : "md:grid-cols-1"}`}>
-              <select
-                value={status}
-                onChange={(event) => setStatus(event.target.value as Incident["status"])}
-                className="h-10 rounded-lg border border-gray-300 px-3 text-sm"
-              >
-                {["Reported", "Verified", "Assigned", "In Progress", "Resolved", "Closed"].map((item) => (
-                  <option key={item}>{item}</option>
-                ))}
-              </select>
-              {canAssignTeam ? (
-                <input
-                  value={teamName}
-                  onChange={(event) => setTeamName(event.target.value)}
+            {canUpdateStatus ? (
+              <div className={`mt-4 grid gap-3 ${canAssignTeam ? "md:grid-cols-2" : "md:grid-cols-1"}`}>
+                <select
+                  value={status}
+                  onChange={(event) => setStatus(event.target.value as Incident["status"])}
                   className="h-10 rounded-lg border border-gray-300 px-3 text-sm"
-                  placeholder="Assign team (e.g. Team Alpha)"
-                />
-              ) : null}
-            </div>
-            {!canAssignTeam ? <p className="mt-2 text-xs text-gray-500">Technician workflow uses status updates from this page.</p> : null}
+                >
+                  {["Reported", "Verified", "Assigned", "In Progress", "Resolved", "Closed"].map((item) => (
+                    <option key={item}>{item}</option>
+                  ))}
+                </select>
+                {canAssignTeam ? (
+                  <input
+                    value={teamName}
+                    onChange={(event) => setTeamName(event.target.value)}
+                    className="h-10 rounded-lg border border-gray-300 px-3 text-sm"
+                    placeholder="Assign team (e.g. Team Alpha)"
+                  />
+                ) : null}
+              </div>
+            ) : (
+              <div className="mt-4 rounded-lg border border-gray-200 bg-gray-50 p-4">
+                <p className="text-xs uppercase tracking-wide text-gray-500">Current Status</p>
+                <span className={`mt-2 inline-flex rounded-md px-2.5 py-1 text-xs font-semibold ${statusPill(incident.status)}`}>
+                  {incident.status}
+                </span>
+                <p className="mt-2 text-xs text-gray-600">Open the Timeline tab to follow progress updates.</p>
+              </div>
+            )}
+            {canUpdateStatus && !canAssignTeam ? (
+              <p className="mt-2 text-xs text-gray-500">Technician workflow uses status updates from this page.</p>
+            ) : null}
           </SurfaceCard>
 
           <SurfaceCard title="AI Classification & Analysis">
@@ -280,7 +316,7 @@ export function IncidentDetailPage() {
             title="Incident Activity"
             right={
               <div className="flex gap-1 rounded-lg bg-gray-100 p-1">
-                {(["timeline", "communications", "attachments", "notes"] as const).map((item) => (
+                {activityTabs.map((item) => (
                   <button
                     key={item}
                     type="button"

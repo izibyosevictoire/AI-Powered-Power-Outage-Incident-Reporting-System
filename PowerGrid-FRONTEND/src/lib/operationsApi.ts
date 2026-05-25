@@ -127,6 +127,48 @@ export interface RcaPayload {
   detail: RcaDetailPayload;
 }
 
+export interface ReportBreakdownItem {
+  name: string;
+  value: number;
+}
+
+export interface ReportKpi {
+  title: string;
+  value: string;
+  hint: string;
+  tone: "blue" | "green" | "red" | "orange" | "purple" | "slate";
+}
+
+export interface ReportSection {
+  title: string;
+  summary: string;
+  kpis: ReportKpi[];
+  byStatus?: ReportBreakdownItem[];
+  byPriority?: ReportBreakdownItem[];
+  byCategory?: ReportBreakdownItem[];
+  byDistrict?: ReportBreakdownItem[];
+  byRegion?: ReportBreakdownItem[];
+  teamWorkload?: ReportBreakdownItem[];
+  records?: Record<string, string | number>[];
+  dispatchRecords?: Record<string, string | number>[];
+  districtCategoryMatrix?: { district: string; category: string; count: number }[];
+  affectedCustomersTotal?: number;
+  communicationsTotal?: number;
+  communicationsToCustomers?: number;
+}
+
+export interface OverallReportsPayload {
+  generatedAt: string;
+  incidents: ReportSection;
+  operations: ReportSection;
+  technicians: ReportSection;
+  regions: ReportSection;
+}
+
+export async function getOverallReportsApi() {
+  return apiRequest<OverallReportsPayload>("/api/v1/operations/reports/overall");
+}
+
 export async function getCommunicationsApi() {
   return apiRequest<CommunicationPayload>("/api/v1/operations/communications");
 }

@@ -204,6 +204,296 @@ public class OperationsService {
         return response;
     }
 
+    public Map<String, Object> getOverallReportsData() {
+        List<Incident> incidents = incidentRepository.findAll();
+        List<Map<String, String>> users = listRegisteredUsers();
+
+        Map<String, Object> response = new LinkedHashMap<>();
+        response.put("generatedAt", java.time.OffsetDateTime.now(java.time.ZoneOffset.UTC).toString());
+        response.put("incidents", buildIncidentsReportSection(incidents));
+        response.put("operations", buildOperationsReportSection(incidents));
+        response.put("technicians", buildTechniciansReportSection(incidents, users));
+        response.put("regions", buildRegionsReportSection(incidents));
+        return response;
+    }
+
+    private Map<String, Object> buildIncidentsReportSection(List<Incident> incidents) {
+        long total = incidents.size();
+        long resolved = incidents.stream()
+                .filter(i -> "RESOLVED".equals(i.getStatus().name()) || "CLOSED".equals(i.getStatus().name()))
+                .count();
+        long open = total - resolved;
+        long highPriority = incidents.stream()
+                .filter(i -> "HIGH".equals(i.getPriority().name()) || "CRITICAL".equals(i.getPriority().name()))
+                .count();
+        int affectedTotal = incidents.stream()
+                .mapToInt(i -> i.getAffectedCustomers() == null ? 0 : i.getAffectedCustomers())
+                .sum();
+
+        List<Map<String, Object>> kpis = List.of(
+                stat("Total Reported", String.valueOf(total), "All incident records", "blue"),
+                stat("Open Incidents", String.valueOf(open), "Awaiting resolution", "orange"),
+                stat("Resolved / Closed", String.valueOf(resolved), "Completed lifecycle", "green"),
+                stat("High Priority", String.valueOf(highPriority), "Critical + High severity", "red")
+        );
+
+        Map<String, Object> response = new LinkedHashMap<>();
+        response.put("title", "Incidents Report");
+        response.put("summary", "Overview of all reported incidents, status distribution, and recent activity.");
+        response.put("kpis", kpis);
+        response.put("byStatus", aggregateIncidentsByField(incidents, incident -> toTitleCase(incident.getStatus().name())));
+        response.put("byPriority", aggregateIncidentsByField(incidents, incident -> toTitleCase(incident.getPriority().name())));
+        response.put("byCategory", aggregateIncidentsByField(incidents, Incident::getIncidentType));
+        response.put("byDistrict", aggregateIncidentsByField(incidents, incident ->
+                incident.getDistrict() == null || incident.getDistrict().isBlank() ? "Unknown" : incident.getDistrict()));
+        response.put("affectedCustomersTotal", affectedTotal);
+        response.put("records", incidents.stream()
+                .sorted(Comparator.comparing(Incident::getReferenceNumber).reversed())
+                .limit(50)
+                .map(this::mapIncidentReportRow)
+                .toList());
+        return response;
+    }
+
+    private Map<String, Object> buildOperationsReportSection(List<Incident> incidents) {
+        long assigned = incidents.stream()
+                .filter(i -> i.getAssignedTeam() != null && !i.getAssignedTeam().isBlank() && !"Unassigned".equalsIgnoreCase(i.getAssignedTeam()))
+                .count();
+        long unassigned = incidents.size() - assigned;
+        long inProgress = incidents.stream().filter(i -> "IN_PROGRESS".equals(i.getStatus().name())).count();
+        long communicationsSent = messageHistory.size();
+        long customerUpdates = messageHistory.stream().filter(entry -> Boolean.TRUE.equals(entry.get("portalVisible"))).count();
+
+        List<Map<String, Object>> kpis = List.of(
+                stat("Active Assignments", String.valueOf(assigned), "Incidents with assigned teams", "blue"),
+                stat("Unassigned Queue", String.valueOf(unassigned), "Pending team allocation", "orange"),
+                stat("In Progress", String.valueOf(inProgress), "Field response underway", "purple"),
+                stat("Communications Sent", String.valueOf(communicationsSent), "Operational updates delivered", "green")
+        );
+
+        Map<String, Long> teamCounts = new LinkedHashMap<>();
+        for (Incident incident : incidents) {
+            String team = incident.getAssignedTeam() == null || incident.getAssignedTeam().isBlank()
+                    ? "Unassigned"
+                    : incident.getAssignedTeam().trim();
+            teamCounts.merge(team, 1L, Long::sum);
+        }
+        List<Map<String, Object>> teamWorkload = teamCounts.entrySet().stream()
+                .sorted(Map.Entry.<String, Long>comparingByValue().reversed())
+                .map(entry -> {
+                    Map<String, Object> row = new LinkedHashMap<>();
+                    row.put("name", entry.getKey());
+                    row.put("value", entry.getValue());
+                    return row;
+                })
+                .toList();
+
+        Map<String, Object> response = new LinkedHashMap<>();
+        response.put("title", "Operations Report");
+        response.put("summary", "Dispatch workload, assignment pipeline, and communication activity.");
+        response.put("kpis", kpis);
+        response.put("teamWorkload", teamWorkload);
+        response.put("byStatus", aggregateIncidentsByField(incidents, incident -> toTitleCase(incident.getStatus().name())));
+        response.put("communicationsToCustomers", customerUpdates);
+        response.put("communicationsTotal", communicationsSent);
+        response.put("dispatchRecords", incidents.stream()
+                .filter(i -> i.getAssignedTeam() != null && !i.getAssignedTeam().isBlank() && !"Unassigned".equalsIgnoreCase(i.getAssignedTeam()))
+                .sorted(Comparator.comparing(Incident::getReferenceNumber).reversed())
+                .limit(30)
+                .map(incident -> {
+                    Map<String, Object> row = new LinkedHashMap<>();
+                    row.put("incident", incident.getReferenceNumber());
+                    row.put("team", incident.getAssignedTeam());
+                    row.put("status", toTitleCase(incident.getStatus().name()));
+                    row.put("priority", toTitleCase(incident.getPriority().name()));
+                    row.put("district", incident.getDistrict() == null || incident.getDistrict().isBlank() ? "Unknown" : incident.getDistrict());
+                    return row;
+                })
+                .toList());
+        return response;
+    }
+
+    private Map<String, Object> buildTechniciansReportSection(List<Incident> incidents, List<Map<String, String>> users) {
+        List<Map<String, String>> technicians = users.stream()
+                .filter(user -> "Technician".equalsIgnoreCase(user.getOrDefault("role", "")))
+                .toList();
+
+        List<Map<String, Object>> rows = new ArrayList<>();
+        for (Map<String, String> technician : technicians) {
+            String name = technician.getOrDefault("name", "").trim();
+            String email = technician.getOrDefault("email", "").trim();
+            if (name.isBlank()) continue;
+
+            List<Incident> assignedIncidents = incidents.stream()
+                    .filter(incident -> isAssignedToTechnician(incident, name))
+                    .toList();
+            long resolved = assignedIncidents.stream()
+                    .filter(i -> "RESOLVED".equals(i.getStatus().name()) || "CLOSED".equals(i.getStatus().name()))
+                    .count();
+            long active = assignedIncidents.size() - resolved;
+
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("name", name);
+            row.put("email", email);
+            row.put("department", technician.getOrDefault("department", "N/A"));
+            row.put("region", technician.getOrDefault("region", "N/A"));
+            row.put("assignedIncidents", assignedIncidents.size());
+            row.put("activeIncidents", active);
+            row.put("resolvedIncidents", resolved);
+            row.put("completionRate", assignedIncidents.isEmpty()
+                    ? 0
+                    : Math.round((resolved * 100.0) / assignedIncidents.size()));
+            rows.add(row);
+        }
+        rows.sort(Comparator.comparingInt(row -> -((Number) row.get("assignedIncidents")).intValue()));
+
+        long totalTechnicians = technicians.size();
+        long techniciansWithAssignments = rows.stream().filter(row -> ((Number) row.get("assignedIncidents")).intValue() > 0).count();
+
+        List<Map<String, Object>> kpis = List.of(
+                stat("Technicians", String.valueOf(totalTechnicians), "Registered field staff", "blue"),
+                stat("With Assignments", String.valueOf(techniciansWithAssignments), "Technicians handling incidents", "green"),
+                stat("Total Assignments", String.valueOf(rows.stream().mapToInt(r -> ((Number) r.get("assignedIncidents")).intValue()).sum()), "Incidents linked to technicians", "purple"),
+                stat("Avg Completion", averageCompletionRate(rows) + "%", "Resolved vs assigned ratio", "orange")
+        );
+
+        Map<String, Object> response = new LinkedHashMap<>();
+        response.put("title", "Technicians Report");
+        response.put("summary", "Technician workload, assignment volume, and completion performance.");
+        response.put("kpis", kpis);
+        response.put("records", rows);
+        return response;
+    }
+
+    private Map<String, Object> buildRegionsReportSection(List<Incident> incidents) {
+        Map<String, Object> response = new LinkedHashMap<>();
+        response.put("title", "Regions & Categories Report");
+        response.put("summary", "Geographic distribution and incident category breakdown by district.");
+        response.put("kpis", List.of(
+                stat("Districts Covered", String.valueOf(countDistinctDistricts(incidents)), "Unique districts with incidents", "blue"),
+                stat("Categories", String.valueOf(countDistinctCategories(incidents)), "Distinct incident types", "green"),
+                stat("Top District", topDistrictName(incidents), "Highest incident volume", "orange"),
+                stat("Top Category", topCategoryName(incidents), "Most frequent incident type", "purple")
+        ));
+        response.put("byDistrict", aggregateIncidentsByField(incidents, incident ->
+                incident.getDistrict() == null || incident.getDistrict().isBlank() ? "Unknown" : incident.getDistrict()));
+        response.put("byCategory", aggregateIncidentsByField(incidents, Incident::getIncidentType));
+        response.put("byRegion", aggregateIncidentsByField(incidents, incident -> extractRegion(incident.getLocation())));
+        response.put("districtCategoryMatrix", buildDistrictCategoryMatrix(incidents));
+        return response;
+    }
+
+    private List<Map<String, Object>> aggregateIncidentsByField(List<Incident> incidents, java.util.function.Function<Incident, String> extractor) {
+        Map<String, Integer> counts = new LinkedHashMap<>();
+        for (Incident incident : incidents) {
+            String key = extractor.apply(incident);
+            if (key == null || key.isBlank()) key = "Unknown";
+            counts.merge(key, 1, Integer::sum);
+        }
+        return counts.entrySet().stream()
+                .sorted(Map.Entry.<String, Integer>comparingByValue().reversed())
+                .map(entry -> {
+                    Map<String, Object> row = new LinkedHashMap<>();
+                    row.put("name", entry.getKey());
+                    row.put("value", entry.getValue());
+                    return row;
+                })
+                .toList();
+    }
+
+    private Map<String, Object> mapIncidentReportRow(Incident incident) {
+        Map<String, Object> row = new LinkedHashMap<>();
+        row.put("id", incident.getReferenceNumber());
+        row.put("type", incident.getIncidentType());
+        row.put("status", toTitleCase(incident.getStatus().name()));
+        row.put("priority", toTitleCase(incident.getPriority().name()));
+        row.put("district", incident.getDistrict() == null || incident.getDistrict().isBlank() ? "Unknown" : incident.getDistrict());
+        row.put("assignedTo", incident.getAssignedTeam() == null || incident.getAssignedTeam().isBlank() ? "Unassigned" : incident.getAssignedTeam());
+        row.put("affectedCustomers", incident.getAffectedCustomers() == null ? 0 : incident.getAffectedCustomers());
+        row.put("reportedAt", incident.getOccurredAt() == null ? "" : incident.getOccurredAt().toString());
+        row.put("reporter", incident.getReporterName() == null ? "N/A" : incident.getReporterName());
+        return row;
+    }
+
+    private boolean isAssignedToTechnician(Incident incident, String technicianName) {
+        String assigned = incident.getAssignedTeam() == null ? "" : incident.getAssignedTeam().trim();
+        if (assigned.isBlank() || "Unassigned".equalsIgnoreCase(assigned)) return false;
+        return assigned.equalsIgnoreCase(technicianName)
+                || assigned.toLowerCase(Locale.ROOT).contains(technicianName.toLowerCase(Locale.ROOT));
+    }
+
+    private long averageCompletionRate(List<Map<String, Object>> rows) {
+        if (rows.isEmpty()) return 0;
+        double total = 0;
+        int counted = 0;
+        for (Map<String, Object> row : rows) {
+            int assigned = ((Number) row.get("assignedIncidents")).intValue();
+            if (assigned == 0) continue;
+            total += ((Number) row.get("completionRate")).doubleValue();
+            counted++;
+        }
+        return counted == 0 ? 0 : Math.round(total / counted);
+    }
+
+    private long countDistinctDistricts(List<Incident> incidents) {
+        return incidents.stream()
+                .map(i -> i.getDistrict() == null || i.getDistrict().isBlank() ? "Unknown" : i.getDistrict().trim())
+                .distinct()
+                .count();
+    }
+
+    private long countDistinctCategories(List<Incident> incidents) {
+        return incidents.stream()
+                .map(Incident::getIncidentType)
+                .filter(type -> type != null && !type.isBlank())
+                .distinct()
+                .count();
+    }
+
+    private String topDistrictName(List<Incident> incidents) {
+        return aggregateIncidentsByField(incidents, incident ->
+                incident.getDistrict() == null || incident.getDistrict().isBlank() ? "Unknown" : incident.getDistrict())
+                .stream()
+                .findFirst()
+                .map(row -> String.valueOf(row.get("name")))
+                .orElse("N/A");
+    }
+
+    private String topCategoryName(List<Incident> incidents) {
+        return aggregateIncidentsByField(incidents, Incident::getIncidentType)
+                .stream()
+                .findFirst()
+                .map(row -> String.valueOf(row.get("name")))
+                .orElse("N/A");
+    }
+
+    private String extractRegion(String location) {
+        if (location == null || location.isBlank()) return "Unknown";
+        String[] parts = location.split(",");
+        return parts[0].trim().isBlank() ? "Unknown" : parts[0].trim();
+    }
+
+    private List<Map<String, Object>> buildDistrictCategoryMatrix(List<Incident> incidents) {
+        Map<String, Integer> matrix = new LinkedHashMap<>();
+        for (Incident incident : incidents) {
+            String district = incident.getDistrict() == null || incident.getDistrict().isBlank() ? "Unknown" : incident.getDistrict().trim();
+            String category = incident.getIncidentType() == null || incident.getIncidentType().isBlank() ? "Unknown" : incident.getIncidentType().trim();
+            matrix.merge(district + " | " + category, 1, Integer::sum);
+        }
+        return matrix.entrySet().stream()
+                .sorted(Map.Entry.<String, Integer>comparingByValue().reversed())
+                .limit(25)
+                .map(entry -> {
+                    String[] parts = entry.getKey().split("\\|", 2);
+                    Map<String, Object> row = new LinkedHashMap<>();
+                    row.put("district", parts[0].trim());
+                    row.put("category", parts.length > 1 ? parts[1].trim() : "Unknown");
+                    row.put("count", entry.getValue());
+                    return row;
+                })
+                .toList();
+    }
+
     public void ensureAdministrator(String requesterEmail) {
         if (requesterEmail == null || requesterEmail.isBlank()) {
             throw new SecurityException("Unauthorized: missing requester identity.");
@@ -422,7 +712,12 @@ public class OperationsService {
         }
         List<Map<String, Object>> trends = causeCounts.entrySet().stream()
                 .sorted(Map.Entry.<String, Integer>comparingByValue().reversed())
-                .map(entry -> Map.of("cause", entry.getKey(), "count", entry.getValue()))
+                .map(entry -> {
+                    Map<String, Object> trendRow = new LinkedHashMap<>();
+                    trendRow.put("cause", entry.getKey());
+                    trendRow.put("count", entry.getValue());
+                    return trendRow;
+                })
                 .toList();
 
         String selectedId = incidentId == null || incidentId.isBlank()

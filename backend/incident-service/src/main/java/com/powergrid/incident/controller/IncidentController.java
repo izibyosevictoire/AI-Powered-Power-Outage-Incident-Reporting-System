@@ -21,6 +21,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -51,13 +52,20 @@ public class IncidentController {
     }
 
     @GetMapping
-    public List<Incident> listIncidents() {
-        return incidentDomainService.listAll();
+    public List<Incident> listIncidents(
+            @RequestHeader(value = "X-User-Email", required = false) String requesterEmail,
+            @RequestHeader(value = "X-User-Role", required = false) String requesterRole
+    ) {
+        return incidentDomainService.listAll(requesterEmail, requesterRole);
     }
 
     @GetMapping("/{referenceNumber}")
-    public Incident getIncident(@PathVariable String referenceNumber) {
-        return incidentDomainService.getByReference(referenceNumber);
+    public Incident getIncident(
+            @PathVariable String referenceNumber,
+            @RequestHeader(value = "X-User-Email", required = false) String requesterEmail,
+            @RequestHeader(value = "X-User-Role", required = false) String requesterRole
+    ) {
+        return incidentDomainService.getByReference(referenceNumber, requesterEmail, requesterRole);
     }
 
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
@@ -97,9 +105,10 @@ public class IncidentController {
     @PatchMapping("/{referenceNumber}/status")
     public Incident updateStatus(
             @PathVariable String referenceNumber,
-            @Valid @RequestBody UpdateIncidentStatusRequest request
+            @Valid @RequestBody UpdateIncidentStatusRequest request,
+            @RequestHeader(value = "X-User-Role", required = false) String requesterRole
     ) {
-        return incidentDomainService.updateStatus(referenceNumber, request);
+        return incidentDomainService.updateStatus(referenceNumber, request, requesterRole);
     }
 
     @PatchMapping("/{referenceNumber}/assign")

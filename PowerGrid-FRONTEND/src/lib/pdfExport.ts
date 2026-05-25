@@ -1,57 +1,46 @@
 import jsPDF from "jspdf";
-import { APP_FULL_TITLE, APP_NAME, APP_ORGANIZATION } from "./brandConfig";
+import {
+  EUCL_ADDRESS,
+  EUCL_CONTACT,
+  EUCL_DEPARTMENT,
+  EUCL_FULL_NAME,
+} from "./brandConfig";
 
-const MARGIN_LEFT = 14;
-const MARGIN_RIGHT = 14;
-const HEADER_BOTTOM_Y = 42;
-const FOOTER_TOP_OFFSET = 38;
-const LINE_HEIGHT = 6.5;
-const CONTENT_WIDTH = 182;
+const MARGIN_LEFT = 18;
+const MARGIN_RIGHT = 18;
+const LINE_HEIGHT = 5.8;
+const CONTENT_WIDTH = 174;
+const FOOTER_HEIGHT = 22;
 
 type BrandAssets = {
   logo: string;
   stamp: string;
-  signature: string;
 };
 
 let brandCache: BrandAssets | null = null;
 
-async function svgUrlToPngDataUrl(url: string, width: number, height: number): Promise<string> {
+async function pngUrlToDataUrl(url: string): Promise<string> {
   const response = await fetch(url);
-  const svgText = await response.text();
-  const blob = new Blob([svgText], { type: "image/svg+xml;charset=utf-8" });
-  const objectUrl = URL.createObjectURL(blob);
-
-  try {
-    const image = new Image();
-    image.decoding = "async";
-    await new Promise<void>((resolve, reject) => {
-      image.onload = () => resolve();
-      image.onerror = () => reject(new Error(`Failed to load brand asset: ${url}`));
-      image.src = objectUrl;
-    });
-
-    const canvas = document.createElement("canvas");
-    canvas.width = width;
-    canvas.height = height;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) throw new Error("Canvas not supported.");
-    ctx.drawImage(image, 0, 0, width, height);
-    return canvas.toDataURL("image/png");
-  } finally {
-    URL.revokeObjectURL(objectUrl);
+  if (!response.ok) {
+    throw new Error(`Failed to load brand asset: ${url}`);
   }
+  const blob = await response.blob();
+  return await new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as string);
+    reader.onerror = () => reject(new Error(`Failed to read brand asset: ${url}`));
+    reader.readAsDataURL(blob);
+  });
 }
 
 async function loadBrandAssets(): Promise<BrandAssets> {
   if (brandCache) return brandCache;
   const base = `${import.meta.env.BASE_URL}brand`;
-  const [logo, stamp, signature] = await Promise.all([
-    svgUrlToPngDataUrl(`${base}/logo.svg`, 120, 120),
-    svgUrlToPngDataUrl(`${base}/stamp.svg`, 200, 200),
-    svgUrlToPngDataUrl(`${base}/signature.svg`, 280, 80),
+  const [logo, stamp] = await Promise.all([
+    pngUrlToDataUrl(`${base}/eucl-logo.png`),
+    pngUrlToDataUrl(`${base}/eucl-stamp.png`),
   ]);
-  brandCache = { logo, stamp, signature };
+  brandCache = { logo, stamp };
   return brandCache;
 }
 
@@ -67,66 +56,120 @@ function getRequesterName(): string {
   }
 }
 
+function buildReferenceNumber(date: Date) {
+  const yearSuffix = String(date.getFullYear()).slice(-2);
+  const stamp = `${date.getFullYear()}${String(date.getMonth() + 1).padStart(2, "0")}${String(date.getDate()).padStart(2, "0")}`;
+  return `No PG-REP/${stamp}/${yearSuffix}/EUCL-PG/ADMIN`;
+}
+
+function formatLetterDate(date: Date) {
+  return date.toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+}
+
 export interface BrandedPdfOptions {
   generatedBy?: string;
   reportSubtitle?: string;
 }
 
-function drawHeader(doc: jsPDF, assets: BrandAssets, reportTitle: string, subtitle?: string) {
+function drawHeader(doc: jsPDF, assets: BrandAssets) {
   const pageWidth = doc.internal.pageSize.getWidth();
+  const logoWidth = 92;
+  const logoHeight = 24;
+  const logoX = (pageWidth - logoWidth) / 2;
 
-  doc.addImage(assets.logo, "PNG", MARGIN_LEFT, 10, 22, 22);
+  doc.addImage(assets.logo, "PNG", logoX, 10, logoWidth, logoHeight);
 
-  doc.setTextColor(29, 78, 216);
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(16);
-  doc.text(APP_NAME, MARGIN_LEFT + 28, 18);
+  doc.setTextColor(30, 64, 175);
+  doc.setFont("times", "normal");
+  doc.setFontSize(9);
+  doc.text(EUCL_DEPARTMENT, pageWidth / 2, 37, { align: "center" });
 
-  doc.setTextColor(51, 65, 85);
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(8.5);
-  const titleLines = doc.splitTextToSize(APP_FULL_TITLE, pageWidth - MARGIN_LEFT - MARGIN_RIGHT - 28) as string[];
-  doc.text(titleLines, MARGIN_LEFT + 28, 24);
-
-  doc.setDrawColor(191, 219, 254);
-  doc.setLineWidth(0.6);
-  doc.line(MARGIN_LEFT, 34, pageWidth - MARGIN_RIGHT, 34);
-
-  doc.setTextColor(15, 23, 42);
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(13);
-  doc.text(reportTitle, MARGIN_LEFT, 40);
-
-  if (subtitle) {
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(9);
-    doc.setTextColor(100, 116, 139);
-    doc.text(subtitle, MARGIN_LEFT, 46);
-  }
+  doc.setDrawColor(30, 64, 175);
+  doc.setLineWidth(0.55);
+  doc.line(MARGIN_LEFT, 41, pageWidth - MARGIN_RIGHT, 41);
 }
 
-function drawFooter(doc: jsPDF, assets: BrandAssets, generatedBy: string, generatedAt: string) {
+function drawLetterIntro(doc: jsPDF, reportTitle: string, subtitle: string | undefined, generatedAt: Date, startY: number) {
+  const pageWidth = doc.internal.pageSize.getWidth();
+
+  doc.setFont("times", "normal");
+  doc.setFontSize(11);
+  doc.setTextColor(15, 23, 42);
+  doc.text("Kigali,", MARGIN_LEFT, startY);
+  doc.text(buildReferenceNumber(generatedAt), MARGIN_LEFT, startY + LINE_HEIGHT);
+
+  doc.text(`Date: ${formatLetterDate(generatedAt)}`, pageWidth - MARGIN_RIGHT, startY, { align: "right" });
+
+  const subjectY = startY + LINE_HEIGHT * 3.2;
+  doc.setFont("times", "bold");
+  doc.setFontSize(11.5);
+  doc.text(`Subject: ${reportTitle}`, pageWidth / 2, subjectY, { align: "center" });
+
+  if (subtitle) {
+    doc.setFont("times", "italic");
+    doc.setFontSize(10);
+    doc.setTextColor(51, 65, 85);
+    const subtitleLines = doc.splitTextToSize(subtitle, CONTENT_WIDTH) as string[];
+    let subtitleY = subjectY + LINE_HEIGHT * 1.4;
+    for (const line of subtitleLines) {
+      doc.text(line, pageWidth / 2, subtitleY, { align: "center" });
+      subtitleY += LINE_HEIGHT;
+    }
+    return subtitleY + LINE_HEIGHT;
+  }
+
+  return subjectY + LINE_HEIGHT * 2;
+}
+
+function drawFooter(doc: jsPDF) {
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
-  const footerY = pageHeight - FOOTER_TOP_OFFSET;
+  const footerLineY = pageHeight - FOOTER_HEIGHT;
 
-  doc.setDrawColor(226, 232, 240);
-  doc.setLineWidth(0.4);
-  doc.line(MARGIN_LEFT, footerY - 4, pageWidth - MARGIN_RIGHT, footerY - 4);
+  doc.setDrawColor(30, 64, 175);
+  doc.setLineWidth(0.55);
+  doc.line(MARGIN_LEFT, footerLineY, pageWidth - MARGIN_RIGHT, footerLineY);
 
-  doc.addImage(assets.signature, "PNG", MARGIN_LEFT, footerY, 52, 15);
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(8);
-  doc.setTextColor(71, 85, 105);
-  doc.text(`Signed by: ${generatedBy}`, MARGIN_LEFT, footerY + 20);
-  doc.text(`Date: ${generatedAt}`, MARGIN_LEFT, footerY + 26);
-
-  const stampSize = 28;
-  doc.addImage(assets.stamp, "PNG", pageWidth - MARGIN_RIGHT - stampSize, footerY - 2, stampSize, stampSize);
-
+  doc.setFont("times", "normal");
+  doc.setFontSize(7.5);
+  doc.setTextColor(30, 64, 175);
+  doc.text(EUCL_ADDRESS, pageWidth / 2, footerLineY + 5, { align: "center" });
+  doc.text(EUCL_CONTACT, pageWidth / 2, footerLineY + 9.5, { align: "center" });
   doc.setFontSize(7);
-  doc.setTextColor(148, 163, 184);
-  doc.text(APP_ORGANIZATION, pageWidth - MARGIN_RIGHT, pageHeight - 8, { align: "right" });
+  doc.text(EUCL_FULL_NAME, pageWidth / 2, footerLineY + 14, { align: "center" });
+}
+
+function drawSignatureBlock(doc: jsPDF, assets: BrandAssets, generatedBy: string) {
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
+  const blockBottom = pageHeight - FOOTER_HEIGHT - 8;
+  const stampWidth = 48;
+  const stampHeight = 16;
+
+  doc.setFont("times", "normal");
+  doc.setFontSize(11);
+  doc.setTextColor(15, 23, 42);
+  doc.text("Yours sincerely,", MARGIN_LEFT, blockBottom - 24);
+  doc.text("For", MARGIN_LEFT, blockBottom - 17);
+
+  doc.setFont("times", "bold");
+  doc.text(generatedBy, MARGIN_LEFT, blockBottom - 8);
+  doc.setFont("times", "normal");
+  doc.setFontSize(10);
+  doc.text(`${EUCL_DEPARTMENT}, ${EUCL_FULL_NAME}`, MARGIN_LEFT, blockBottom - 2);
+
+  doc.addImage(
+    assets.stamp,
+    "PNG",
+    pageWidth - MARGIN_RIGHT - stampWidth,
+    blockBottom - 22,
+    stampWidth,
+    stampHeight,
+  );
 }
 
 export async function downloadBrandedPdf(
@@ -138,41 +181,58 @@ export async function downloadBrandedPdf(
   const assets = await loadBrandAssets();
   const doc = new jsPDF();
   const pageHeight = doc.internal.pageSize.getHeight();
-  const contentBottom = pageHeight - FOOTER_TOP_OFFSET - 6;
-  const generatedAt = new Date().toLocaleString();
+  const generatedAt = new Date();
   const generatedBy = options.generatedBy ?? getRequesterName();
+  const contentBottom = pageHeight - FOOTER_HEIGHT - 30;
 
-  const startPage = () => {
-    drawHeader(doc, assets, reportTitle, options.reportSubtitle);
-    return options.reportSubtitle ? 54 : 48;
+  const startPage = (includeIntro: boolean) => {
+    drawHeader(doc, assets);
+    if (includeIntro) {
+      return drawLetterIntro(doc, reportTitle, options.reportSubtitle, generatedAt, 48);
+    }
+    return 48;
   };
 
-  let cursorY = startPage();
+  let cursorY = startPage(true);
 
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(10);
-  doc.setTextColor(30, 41, 59);
+  doc.setFont("times", "normal");
+  doc.setFontSize(10.5);
+  doc.setTextColor(15, 23, 42);
 
-  doc.text(`Generated: ${generatedAt}`, MARGIN_LEFT, cursorY);
-  cursorY += LINE_HEIGHT + 2;
+  doc.text("Dear Sir/Madam,", MARGIN_LEFT, cursorY);
+  cursorY += LINE_HEIGHT * 1.6;
+  doc.text(
+    "Please find below the official report generated from the PowerGrid incident management system under EUCL.",
+    MARGIN_LEFT,
+    cursorY,
+    { maxWidth: CONTENT_WIDTH },
+  );
+  cursorY += LINE_HEIGHT * 2.2;
 
   for (const line of lines) {
     const wrapped = doc.splitTextToSize(line, CONTENT_WIDTH) as string[];
     for (const wrappedLine of wrapped) {
       if (cursorY > contentBottom) {
-        drawFooter(doc, assets, generatedBy, generatedAt);
+        drawFooter(doc);
         doc.addPage();
-        cursorY = startPage();
-        doc.setFont("helvetica", "normal");
-        doc.setFontSize(10);
-        doc.setTextColor(30, 41, 59);
+        cursorY = startPage(false);
+        doc.setFont("times", "normal");
+        doc.setFontSize(10.5);
+        doc.setTextColor(15, 23, 42);
       }
       doc.text(wrappedLine, MARGIN_LEFT, cursorY);
       cursorY += LINE_HEIGHT;
     }
   }
 
-  drawFooter(doc, assets, generatedBy, generatedAt);
+  if (cursorY > contentBottom - 26) {
+    drawFooter(doc);
+    doc.addPage();
+    cursorY = startPage(false);
+  }
+
+  drawSignatureBlock(doc, assets, generatedBy);
+  drawFooter(doc);
   doc.save(filename);
 }
 

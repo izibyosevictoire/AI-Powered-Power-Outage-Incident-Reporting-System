@@ -7,6 +7,7 @@ export const NAV_ITEMS: NavItem[] = [
   { path: "/map", label: "Outage Map", roles: ["customer", "staff", "supervisor", "administrator"] },
   { path: "/classification", label: "AI Classification", roles: ["staff", "supervisor", "administrator"] },
   { path: "/monitoring", label: "Monitoring", roles: ["supervisor", "administrator"] },
+  { path: "/reports", label: "Overall Reports", roles: ["administrator"] },
   { path: "/analytics", label: "Analytics", roles: ["administrator"] },
   { path: "/predictive", label: "Predictive", roles: ["administrator"] },
   { path: "/rca", label: "Root Cause", roles: ["staff", "supervisor", "administrator"] },

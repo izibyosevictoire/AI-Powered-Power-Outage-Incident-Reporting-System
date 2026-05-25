@@ -79,7 +79,27 @@ Direct AI routes (optional): `GET/POST /api/v1/ai/**` — gateway uses `AI_SERVI
 See `.env.example` for Docker variables. Local defaults are in each service `application.yml`:
 
 - `AI_ENABLED=true`, `AI_SERVICE_URL=http://localhost:8090`
-- `AUTH_EMAIL_VERIFICATION_ENABLED=false` (enable when SMTP is configured)
+
+#### Gmail / Google App Password (email)
+
+Both `auth-service` and `incident-service` load SMTP credentials from a **local properties file** (not Windows global env vars):
+
+1. Copy `application-local.yml.example` to `application-local.yml` in each service:
+   - `auth-service/src/main/resources/application-local.yml`
+   - `incident-service/src/main/resources/application-local.yml`
+2. Set `spring.mail.username`, `spring.mail.password`, and the `app.*.from` fields.
+   - Use a [Google App Password](https://myaccount.google.com/apppasswords), **not** your regular Gmail password.
+3. `application-local.yml` is gitignored — it stays on your machine only.
+4. Run services normally: `mvn spring-boot:run` (no `load-env.ps1` needed).
+
+To copy from existing Windows env vars once:
+
+```powershell
+cd backend
+.\scripts\migrate-mail-to-local-yml.ps1
+```
+
+**Docker** still uses `backend/.env` for `MAIL_PASSWORD`.
 
 ---
 

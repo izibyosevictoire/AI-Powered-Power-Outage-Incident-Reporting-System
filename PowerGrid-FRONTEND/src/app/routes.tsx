@@ -20,6 +20,7 @@ import { OutageMapPage } from "../pages/OutageMapPage";
 import { PredictiveAnalyticsPage } from "../pages/PredictiveAnalyticsPage";
 import { RegisterPage } from "../pages/RegisterPage";
 import { ReportIncidentPage } from "../pages/ReportIncidentPage";
+import { ReportsPage } from "../pages/ReportsPage";
 import { ResourcesPage } from "../pages/ResourcesPage";
 import { RootCauseAnalysisPage } from "../pages/RootCauseAnalysisPage";
 import { SecurityAuditPage } from "../pages/SecurityAuditPage";
@@ -59,6 +60,7 @@ export const router = createBrowserRouter([
       { path: "/map", Component: OutageMapPage },
       { path: "/classification", Component: AIClassificationPage },
       { path: "/monitoring", Component: IncidentMonitoringPage },
+      { path: "/reports", Component: ReportsPage },
       { path: "/analytics", Component: AnalyticsPage },
       { path: "/predictive", Component: PredictiveAnalyticsPage },
       { path: "/rca", Component: RootCauseAnalysisPage },

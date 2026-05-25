@@ -1,0 +1,14 @@
+# Copy to application-local.yml (gitignored) and set your Google App Password.
+# Do not commit application-local.yml.
+
+spring:
+  mail:
+    username: your@gmail.com
+    password: your-google-app-password
+
+app:
+  notifications:
+    email:
+      enabled: true
+      from: your@gmail.com
+      from-name: PowerGrid

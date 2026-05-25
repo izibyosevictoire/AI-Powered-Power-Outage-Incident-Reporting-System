@@ -43,6 +43,12 @@ public class OperationsController {
         return operationsService.getAnalyticsData();
     }
 
+    @GetMapping("/reports/overall")
+    public Map<String, Object> overallReports(@RequestHeader(value = "X-User-Email", required = false) String requesterEmail) {
+        operationsService.ensureAdministrator(requesterEmail);
+        return operationsService.getOverallReportsData();
+    }
+
     @GetMapping("/knowledge-base")
     public Map<String, Object> knowledgeBase() {
         return operationsService.getKnowledgeBaseData();

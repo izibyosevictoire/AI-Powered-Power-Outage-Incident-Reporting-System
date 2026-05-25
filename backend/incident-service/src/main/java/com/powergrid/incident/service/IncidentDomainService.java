@@ -31,13 +31,16 @@ public class IncidentDomainService {
     private static final long MAX_ATTACHMENT_SIZE_BYTES = 10L * 1024L * 1024L;
 
     private final IncidentRepository incidentRepository;
+    private final IncidentAccessService incidentAccessService;
     private final Path attachmentsDir;
 
     public IncidentDomainService(
             IncidentRepository incidentRepository,
+            IncidentAccessService incidentAccessService,
             @Value("${app.incident.attachments-dir:uploads/incident-attachments}") String attachmentsDir
     ) {
         this.incidentRepository = incidentRepository;
+        this.incidentAccessService = incidentAccessService;
         this.attachmentsDir = Path.of(attachmentsDir).toAbsolutePath().normalize();
         try {
             Files.createDirectories(this.attachmentsDir);
@@ -46,14 +49,17 @@ public class IncidentDomainService {
         }
     }
 
-    public List<Incident> listAll() {
-        return incidentRepository.findAll().stream()
+    public List<Incident> listAll(String requesterEmail, String requesterRole) {
+        List<Incident> incidents = incidentRepository.findAll().stream()
                 .sorted(Comparator.comparing(Incident::getReferenceNumber).reversed())
                 .toList();
+        return incidentAccessService.filterForRequester(incidents, requesterEmail, requesterRole);
     }
 
-    public Incident getByReference(String referenceNumber) {
-        return findByReference(referenceNumber);
+    public Incident getByReference(String referenceNumber, String requesterEmail, String requesterRole) {
+        Incident incident = findByReference(referenceNumber);
+        incidentAccessService.ensureCanViewIncident(incident, requesterEmail, requesterRole);
+        return incident;
     }
 
     public Incident create(CreateIncidentRequest request) {
@@ -79,7 +85,8 @@ public class IncidentDomainService {
         return incidentRepository.save(incident);
     }
 
-    public Incident updateStatus(String referenceNumber, UpdateIncidentStatusRequest request) {
+    public Incident updateStatus(String referenceNumber, UpdateIncidentStatusRequest request, String requesterRole) {
+        incidentAccessService.ensureCanUpdateStatus(requesterRole);
         Incident incident = findByReference(referenceNumber);
         incident.setStatus(request.getStatus());
         return incidentRepository.save(incident);
