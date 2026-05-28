@@ -34,7 +34,6 @@ public class AuthService {
     private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
     private final Map<String, List<Map<String, String>>> settingsAuditByUser = new ConcurrentHashMap<>();
     private final Map<String, UserSettings> settingsByUser = new ConcurrentHashMap<>();
-    private final Map<String, LoginOtpChallenge> loginOtpByEmail = new ConcurrentHashMap<>();
     private final Map<String, ResetPasswordChallenge> resetPasswordByEmail = new ConcurrentHashMap<>();
     private final boolean emailVerificationEnabled;
     private final String fromEmailAddress;
@@ -73,6 +72,7 @@ public class AuthService {
             user.setEmailVerified(false);
             user.setEmailVerificationCode(generateVerificationCode());
             user.setEmailVerificationExpiresAt(OffsetDateTime.now().plusMinutes(15));
+            user.setEmailVerificationResent(false);
         } else {
             user.setEmailVerified(true);
             user.setEmailVerificationCode(null);
@@ -95,44 +95,6 @@ public class AuthService {
         if (emailVerificationEnabled && Boolean.FALSE.equals(user.getEmailVerified())) {
             throw new IllegalArgumentException("Please verify your email before logging in.");
         }
-        return toAuthResponse(user);
-    }
-
-    public Map<String, String> requestLoginOtp(LoginRequest request) {
-        AppUser user = userRepository.findByEmailIgnoreCase(request.getEmail().trim())
-                .orElseThrow(() -> new IllegalArgumentException("Invalid email or password."));
-        if (!passwordEncoder.matches(request.getPassword(), user.getPasswordHash())) {
-            throw new IllegalArgumentException("Invalid email or password.");
-        }
-        if (emailVerificationEnabled && Boolean.FALSE.equals(user.getEmailVerified())) {
-            throw new IllegalArgumentException("Please verify your email before logging in.");
-        }
-        String code = generateVerificationCode();
-        loginOtpByEmail.put(user.getEmail().toLowerCase(Locale.ROOT), new LoginOtpChallenge(code, OffsetDateTime.now().plusMinutes(10)));
-        sendLoginOtpEmail(user, code);
-        return Map.of("message", "OTP code sent to your email.");
-    }
-
-    public AuthResponse verifyLoginOtp(Map<String, String> payload) {
-        String email = payload.getOrDefault("email", "").trim().toLowerCase(Locale.ROOT);
-        String otp = payload.getOrDefault("otp", "").trim();
-        if (email.isBlank() || otp.isBlank()) {
-            throw new IllegalArgumentException("Email and OTP are required.");
-        }
-        LoginOtpChallenge challenge = loginOtpByEmail.get(email);
-        if (challenge == null) {
-            throw new IllegalArgumentException("No OTP challenge found. Request a new OTP.");
-        }
-        if (OffsetDateTime.now().isAfter(challenge.expiresAt())) {
-            loginOtpByEmail.remove(email);
-            throw new IllegalArgumentException("OTP code expired. Request a new OTP.");
-        }
-        if (!challenge.code().equals(otp)) {
-            throw new IllegalArgumentException("Invalid OTP code.");
-        }
-        AppUser user = userRepository.findByEmailIgnoreCase(email)
-                .orElseThrow(() -> new IllegalArgumentException("Account not found."));
-        loginOtpByEmail.remove(email);
         return toAuthResponse(user);
     }
 
@@ -218,11 +180,15 @@ public class AuthService {
         if (Boolean.TRUE.equals(user.getEmailVerified())) {
             return Map.of("message", "Email already verified.");
         }
+        if (Boolean.TRUE.equals(user.getEmailVerificationResent())) {
+            throw new IllegalArgumentException("Verification code was already resent once. Check your inbox or register again.");
+        }
         user.setEmailVerificationCode(generateVerificationCode());
         user.setEmailVerificationExpiresAt(OffsetDateTime.now().plusMinutes(15));
+        user.setEmailVerificationResent(true);
         AppUser saved = userRepository.save(user);
         sendVerificationEmail(saved);
-        return Map.of("message", "Verification code sent.");
+        return Map.of("message", "Verification code resent once.");
     }
 
     public List<Map<String, String>> listUsers() {
@@ -520,29 +486,6 @@ public class AuthService {
         }
     }
 
-    private void sendLoginOtpEmail(AppUser user, String otpCode) {
-        if (fromEmailAddress.isBlank()) return;
-        try {
-            MimeMessage message = mailSender.createMimeMessage();
-            MimeMessageHelper helper = new MimeMessageHelper(message, false, "UTF-8");
-            helper.setFrom(new InternetAddress(fromEmailAddress, fromDisplayName));
-            helper.setTo(user.getEmail());
-            helper.setSubject("PowerGrid Login OTP");
-            helper.setText(String.join("\n",
-                    "Hello " + user.getFullName() + ",",
-                    "",
-                    "Use this OTP to complete sign in:",
-                    otpCode,
-                    "",
-                    "The OTP expires in 10 minutes.",
-                    "",
-                    "PowerGrid"), false);
-            mailSender.send(message);
-        } catch (Exception ignored) {
-            // Do not leak transport details to client.
-        }
-    }
-
     private void sendPasswordResetEmail(AppUser user, String resetCode) {
         if (fromEmailAddress.isBlank()) return;
         try {
@@ -579,9 +522,6 @@ public class AuthService {
         private boolean aiClassification = true;
         private boolean predictiveAnalytics = true;
         private boolean smartRecommendations = true;
-    }
-
-    private record LoginOtpChallenge(String code, OffsetDateTime expiresAt) {
     }
 
     private record ResetPasswordChallenge(String code, OffsetDateTime expiresAt) {

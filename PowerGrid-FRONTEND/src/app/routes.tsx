@@ -1,5 +1,6 @@
-import { Navigate, createBrowserRouter, useLocation } from "react-router";
+import { Navigate, Outlet, createBrowserRouter, useLocation } from "react-router";
 import { AppShell } from "../components/layout/AppShell";
+import { AuthPageLayout } from "../components/layout/AuthPageLayout";
 import { NAV_ITEMS } from "../data/mockData";
 import { useAuth } from "../hooks/useAuth";
 import type { UserRole } from "../types/app";
@@ -27,13 +28,40 @@ import { SecurityAuditPage } from "../pages/SecurityAuditPage";
 import { SettingsPage } from "../pages/SettingsPage";
 import { UserManagementPage } from "../pages/UserManagementPage";
 
-function ProtectedLayout() {
+const PROTECTED_PATHS = [
+  "/dashboard",
+  "/report",
+  "/incidents",
+  "/map",
+  "/classification",
+  "/monitoring",
+  "/reports",
+  "/analytics",
+  "/predictive",
+  "/rca",
+  "/resources",
+  "/communications",
+  "/knowledge",
+  "/users",
+  "/access-control",
+  "/security-audit",
+  "/settings",
+];
+
+function isProtectedPath(pathname: string) {
+  if (PROTECTED_PATHS.includes(pathname)) return true;
+  return pathname.startsWith("/incidents/");
+}
+
+function RequireAuth() {
   const { isAuthenticated, user } = useAuth();
   const location = useLocation();
-  if (!isAuthenticated) return <Navigate to="/login" replace />;
-  const role = user?.role as UserRole | undefined;
-  if (!role) return <Navigate to="/login" replace />;
 
+  if (!isAuthenticated || !user) {
+    return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  }
+
+  const role = user.role as UserRole;
   const fallbackItem = NAV_ITEMS.find((item) => item.roles.includes(role));
   const fallbackPath = fallbackItem?.path ?? "/dashboard";
   const normalizedPath = location.pathname.startsWith("/incidents/") ? "/incidents" : location.pathname;
@@ -45,13 +73,44 @@ function ProtectedLayout() {
   return <AppShell />;
 }
 
+function GuestOnly() {
+  const { isAuthenticated } = useAuth();
+  if (isAuthenticated) {
+    return <Navigate to="/dashboard" replace />;
+  }
+  return (
+    <AuthPageLayout>
+      <Outlet />
+    </AuthPageLayout>
+  );
+}
+
+function RootRedirect() {
+  const { isAuthenticated } = useAuth();
+  return <Navigate to={isAuthenticated ? "/dashboard" : "/login"} replace />;
+}
+
+function CatchAllRedirect() {
+  const location = useLocation();
+  if (isProtectedPath(location.pathname)) {
+    return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  }
+  return <NotFoundPage />;
+}
+
 export const router = createBrowserRouter([
   { path: "/", Component: LandingPage },
-  { path: "/login", Component: LoginPage },
-  { path: "/forgot-password", Component: ForgotPasswordPage },
-  { path: "/register", Component: RegisterPage },
+  { path: "/home", Component: RootRedirect },
   {
-    Component: ProtectedLayout,
+    Component: GuestOnly,
+    children: [
+      { path: "/login", Component: LoginPage },
+      { path: "/forgot-password", Component: ForgotPasswordPage },
+      { path: "/register", Component: RegisterPage },
+    ],
+  },
+  {
+    Component: RequireAuth,
     children: [
       { path: "/dashboard", Component: DashboardPage },
       { path: "/report", Component: ReportIncidentPage },
@@ -73,5 +132,5 @@ export const router = createBrowserRouter([
       { path: "/settings", Component: SettingsPage },
     ],
   },
-  { path: "*", Component: NotFoundPage },
+  { path: "*", Component: CatchAllRedirect },
 ]);

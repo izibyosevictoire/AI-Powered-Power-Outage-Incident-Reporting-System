@@ -54,6 +54,9 @@ public class AppUser {
     @Column
     private OffsetDateTime emailVerificationExpiresAt;
 
+    @Column
+    private Boolean emailVerificationResent;
+
     @Column(nullable = false)
     private OffsetDateTime createdAt;
 
@@ -162,6 +165,14 @@ public class AppUser {
 
     public void setEmailVerificationExpiresAt(OffsetDateTime emailVerificationExpiresAt) {
         this.emailVerificationExpiresAt = emailVerificationExpiresAt;
+    }
+
+    public Boolean getEmailVerificationResent() {
+        return emailVerificationResent;
+    }
+
+    public void setEmailVerificationResent(Boolean emailVerificationResent) {
+        this.emailVerificationResent = emailVerificationResent;
     }
 
 }

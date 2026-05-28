@@ -1,9 +1,11 @@
 package com.powergrid.auth.controller;
 
 import com.powergrid.auth.dto.AuthResponse;
+import com.powergrid.auth.dto.ContactRequest;
 import com.powergrid.auth.dto.LoginRequest;
 import com.powergrid.auth.dto.RegisterRequest;
 import com.powergrid.auth.service.AuthService;
+import com.powergrid.auth.service.ContactService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -23,9 +25,11 @@ import java.util.Map;
 public class AuthController {
 
     private final AuthService authService;
+    private final ContactService contactService;
 
-    public AuthController(AuthService authService) {
+    public AuthController(AuthService authService, ContactService contactService) {
         this.authService = authService;
+        this.contactService = contactService;
     }
 
     @GetMapping("/health")
@@ -39,19 +43,15 @@ public class AuthController {
         return authService.register(request);
     }
 
+    @PostMapping("/contact")
+    @ResponseStatus(HttpStatus.CREATED)
+    public Map<String, String> contact(@Valid @RequestBody ContactRequest request) {
+        return contactService.submitContact(request);
+    }
+
     @PostMapping("/login")
     public AuthResponse login(@Valid @RequestBody LoginRequest request) {
         return authService.login(request);
-    }
-
-    @PostMapping("/login/request-otp")
-    public Map<String, String> requestLoginOtp(@Valid @RequestBody LoginRequest request) {
-        return authService.requestLoginOtp(request);
-    }
-
-    @PostMapping("/login/verify-otp")
-    public AuthResponse verifyLoginOtp(@RequestBody Map<String, String> payload) {
-        return authService.verifyLoginOtp(payload);
     }
 
     @PostMapping("/verify-email")

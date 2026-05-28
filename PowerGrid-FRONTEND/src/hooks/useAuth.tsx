@@ -1,13 +1,19 @@
 import { createContext, useContext, useMemo, useState } from "react";
 import type { PropsWithChildren } from "react";
 import type { User } from "../types/app";
-import { registerApi, requestLoginOtpApi, resendVerificationApi, verifyEmailApi, verifyLoginOtpApi } from "../lib/authApi";
+import { loginApi, registerApi, resendVerificationApi, verifyEmailApi } from "../lib/authApi";
+import {
+  AUTH_STORAGE_KEY,
+  bumpLoginFormResetKey,
+  clearStoredUser,
+  readStoredUser,
+  writeStoredUser,
+} from "../lib/authStorage";
 
 interface AuthState {
   user: User | null;
   isAuthenticated: boolean;
-  login: (email: string, password: string) => Promise<{ ok: boolean; message?: string; otpRequired?: boolean }>;
-  verifyLoginOtp: (email: string, otp: string) => Promise<{ ok: boolean; message?: string }>;
+  login: (email: string, password: string) => Promise<{ ok: boolean; message?: string }>;
   register: (payload: {
     name: string;
     email: string;
@@ -22,30 +28,20 @@ interface AuthState {
   logout: () => void;
 }
 
-const STORAGE_KEY = "powergrid-auth-user";
 const AuthContext = createContext<AuthState | null>(null);
 
-function normalizeRole(role: string): User["role"] {
-  if (role === "manager") return "administrator";
-  if (role === "staff" || role === "supervisor" || role === "administrator") return role;
-  return "customer";
-}
-
 function normalizeUser(user: User): User {
-  return {
-    ...user,
-    role: normalizeRole(user.role),
-  };
+  const role =
+    user.role === "manager"
+      ? "administrator"
+      : user.role === "staff" || user.role === "supervisor" || user.role === "administrator"
+        ? user.role
+        : "customer";
+  return { ...user, role };
 }
 
 export function AuthProvider({ children }: PropsWithChildren) {
-  const [user, setUser] = useState<User | null>(() => {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (!saved) return null;
-    const parsed = normalizeUser(JSON.parse(saved) as User);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
-    return parsed;
-  });
+  const [user, setUser] = useState<User | null>(() => readStoredUser());
 
   const value = useMemo<AuthState>(
     () => ({
@@ -53,22 +49,13 @@ export function AuthProvider({ children }: PropsWithChildren) {
       isAuthenticated: Boolean(user),
       login: async (email, password) => {
         try {
-          const response = await requestLoginOtpApi(email, password);
-          return { ok: true, message: response.message, otpRequired: true };
-        } catch (error) {
-          const message = error instanceof Error ? error.message : "Login failed.";
-          return { ok: false, message };
-        }
-      },
-      verifyLoginOtp: async (email, otp) => {
-        try {
-          const account = await verifyLoginOtpApi(email, otp);
+          const account = await loginApi(email, password);
           const normalizedUser = normalizeUser(account);
           setUser(normalizedUser);
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(normalizedUser));
+          writeStoredUser(normalizedUser);
           return { ok: true };
         } catch (error) {
-          const message = error instanceof Error ? error.message : "OTP verification failed.";
+          const message = error instanceof Error ? error.message : "Login failed.";
           return { ok: false, message };
         }
       },
@@ -109,7 +96,8 @@ export function AuthProvider({ children }: PropsWithChildren) {
       },
       logout: () => {
         setUser(null);
-        localStorage.removeItem(STORAGE_KEY);
+        clearStoredUser();
+        bumpLoginFormResetKey();
       },
     }),
     [user],
@@ -123,3 +111,5 @@ export function useAuth() {
   if (!context) throw new Error("useAuth must be used inside AuthProvider.");
   return context;
 }
+
+export { AUTH_STORAGE_KEY };

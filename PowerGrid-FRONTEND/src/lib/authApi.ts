@@ -55,21 +55,6 @@ export async function loginApi(email: string, password: string): Promise<User> {
   return mapAuthUser(response);
 }
 
-export async function requestLoginOtpApi(email: string, password: string) {
-  return apiRequest<{ message: string }>("/api/v1/auth/login/request-otp", {
-    method: "POST",
-    body: JSON.stringify({ email, password }),
-  });
-}
-
-export async function verifyLoginOtpApi(email: string, otp: string): Promise<User> {
-  const response = await apiRequest<AuthApiResponse>("/api/v1/auth/login/verify-otp", {
-    method: "POST",
-    body: JSON.stringify({ email, otp }),
-  });
-  return mapAuthUser(response);
-}
-
 export async function registerApi(payload: RegisterPayload): Promise<User> {
   const response = await apiRequest<AuthApiResponse>("/api/v1/auth/register", {
     method: "POST",

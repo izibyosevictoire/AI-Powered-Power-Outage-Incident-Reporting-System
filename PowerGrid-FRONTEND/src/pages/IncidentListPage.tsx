@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
+import { ListPagination } from "../components/common/ListPagination";
 import { PageHeader } from "../components/common/PageHeader";
 import { SurfaceCard } from "../components/common/SurfaceCard";
+
+const PAGE_SIZE = 8;
 import { useAuth } from "../hooks/useAuth";
 import { listIncidentsApi } from "../lib/incidentApi";
 import type { Incident } from "../types/app";
@@ -36,6 +39,7 @@ export function IncidentListPage() {
   const [notificationPermission, setNotificationPermission] = useState<NotificationPermission>(
     typeof window !== "undefined" && "Notification" in window ? Notification.permission : "denied",
   );
+  const [page, setPage] = useState(1);
   const [popupAlerts, setPopupAlerts] = useState<{ id: string; message: string; incidentId: string; tone: "red" | "amber" }[]>([]);
   const notifiedAlertKeysRef = useRef<Set<string>>(new Set());
   const popupTimersRef = useRef<Map<string, number>>(new Map());
@@ -98,6 +102,21 @@ export function IncidentListPage() {
       return searchMatch && progressMatch && statusMatch && priorityMatch;
     });
   }, [incidents, priority, progress, search, status, user]);
+
+  const totalPages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+
+  const paginatedRows = useMemo(() => {
+    const start = (page - 1) * PAGE_SIZE;
+    return rows.slice(start, start + PAGE_SIZE);
+  }, [page, rows]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [search, progress, status, priority]);
+
+  useEffect(() => {
+    if (page > totalPages) setPage(totalPages);
+  }, [page, totalPages]);
 
   const summaryCounts = useMemo(() => {
     if (!user) return { total: 0, pending: 0, done: 0 };
@@ -202,8 +221,12 @@ export function IncidentListPage() {
                 {notificationPermission === "granted" ? "Popup Alerts Enabled" : "Enable Popup Alerts"}
               </button>
             ) : null}
-            <Link to="/report" className="rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700">
-              Report New Incident
+            <Link
+              to="/dashboard"
+              state={{ openReport: true }}
+              className="rounded-lg bg-[#005BAA] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#003F7D]"
+            >
+              Report new incident
             </Link>
           </div>
         }
@@ -245,30 +268,58 @@ export function IncidentListPage() {
         </div>
       </SurfaceCard>
 
-      <SurfaceCard title={`All Incidents (${rows.length})`}>
+      <SurfaceCard title={`All incidents (${rows.length})`}>
         {loading ? <p className="text-sm text-gray-600">Loading incidents...</p> : null}
         {loadError ? <p className="mb-3 text-sm font-medium text-red-600">{loadError}</p> : null}
-        <div className="space-y-3">
-          {rows.map((incident) => (
-            <Link key={incident.id} to={`/incidents/${incident.id}`} className="block rounded-lg border border-gray-200 p-4 transition-colors hover:bg-gray-50">
-              <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <p className="font-semibold text-gray-900">{incident.id}</p>
-                    <span className={`rounded-md px-2 py-1 text-xs font-medium ${pill(incident.priority)}`}>{incident.priority}</span>
-                    <span className={`rounded-md px-2 py-1 text-xs font-medium ${pill(incident.status)}`}>{incident.status}</span>
+        {rows.length === 0 && !loading ? (
+          <p className="rounded-2xl border border-dashed border-blue-200 bg-blue-50/30 py-10 text-center text-sm text-gray-600">
+            No incidents match your filters.
+          </p>
+        ) : (
+          <>
+            <div className="space-y-3">
+              {paginatedRows.map((incident) => (
+                <Link
+                  key={incident.id}
+                  to={`/incidents/${incident.id}`}
+                  className="block rounded-2xl border border-blue-100/80 bg-gradient-to-r from-white to-[#f8fbff] p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-blue-200 hover:shadow-md"
+                >
+                  <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="font-semibold text-[#003F7D]">{incident.id}</p>
+                        <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${pill(incident.priority)}`}>
+                          {incident.priority}
+                        </span>
+                        <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${pill(incident.status)}`}>
+                          {incident.status}
+                        </span>
+                      </div>
+                      <p className="mt-1.5 text-sm font-medium text-[#005BAA]">{incident.type}</p>
+                      <p className="mt-1 text-sm text-gray-600">{incident.location}</p>
+                    </div>
+                    <div className="rounded-xl bg-white/80 px-3 py-2 text-[12px] text-gray-600 ring-1 ring-blue-100/80">
+                      <p>
+                        <span className="font-medium text-gray-700">Assigned:</span> {incident.assignedTo}
+                      </p>
+                      <p className="mt-0.5">
+                        <span className="font-medium text-gray-700">Affected:</span> {incident.affectedCustomers}
+                      </p>
+                    </div>
                   </div>
-                  <p className="mt-1 text-sm font-medium text-gray-900">{incident.type}</p>
-                  <p className="mt-1 text-sm text-gray-600">{incident.location}</p>
-                </div>
-                <div className="text-sm text-gray-500">
-                  <p>Assigned: {incident.assignedTo}</p>
-                  <p>Affected: {incident.affectedCustomers}</p>
-                </div>
-              </div>
-            </Link>
-          ))}
-        </div>
+                </Link>
+              ))}
+            </div>
+            <ListPagination
+              page={page}
+              totalPages={totalPages}
+              totalItems={rows.length}
+              pageSize={PAGE_SIZE}
+              onPageChange={setPage}
+              className="mt-4"
+            />
+          </>
+        )}
       </SurfaceCard>
 
       {user?.role === "staff" ? (

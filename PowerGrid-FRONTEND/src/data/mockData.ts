@@ -2,7 +2,6 @@ import type { Incident, NavItem, UserRole } from "../types/app";
 
 export const NAV_ITEMS: NavItem[] = [
   { path: "/dashboard", label: "Dashboard", roles: ["customer", "staff", "supervisor", "administrator"] },
-  { path: "/report", label: "Report Incident", roles: ["customer", "staff"] },
   { path: "/incidents", label: "Incidents", roles: ["customer", "staff", "supervisor", "administrator"] },
   { path: "/map", label: "Outage Map", roles: ["customer", "staff", "supervisor", "administrator"] },
   { path: "/classification", label: "AI Classification", roles: ["staff", "supervisor", "administrator"] },

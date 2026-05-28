@@ -51,3 +51,5 @@ app:
       enabled: ${AUTH_EMAIL_VERIFICATION_ENABLED:false}
       from: ${MAIL_FROM:vizibyose@gmail.com}
       from-name: ${MAIL_FROM_NAME:PowerGrid}
+    contact:
+      inbox: ${CONTACT_INBOX:vizibyose@gmail.com}
