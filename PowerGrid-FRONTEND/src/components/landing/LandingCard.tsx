@@ -73,7 +73,7 @@ export const landingLinkClass =
   "text-sm font-medium text-gray-700 transition-colors hover:text-[#005BAA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#005BAA]/30 focus-visible:rounded";
 
 export const landingButtonClass =
-  "inline-flex h-10 w-full items-center justify-center rounded-xl bg-[#005BAA] text-sm font-semibold text-white shadow-sm transition hover:bg-[#003F7D] hover:shadow-md";
+  "inline-flex h-10 w-auto self-start items-center justify-center rounded-xl bg-[#005BAA] px-6 text-sm font-semibold text-white shadow-sm transition hover:bg-[#003F7D] hover:shadow-md";
 
 export const landingButtonOutlineClass =
   "inline-flex h-10 w-full items-center justify-center rounded-xl border-2 border-[#005BAA]/20 bg-[#F8FBFF] text-sm font-semibold text-[#005BAA] transition hover:border-[#005BAA]/40 hover:bg-[#EAF3FC]";

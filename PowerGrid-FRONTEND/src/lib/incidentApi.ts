@@ -16,6 +16,8 @@ interface IncidentApiItem {
   affectedCustomers: number;
   reporterName: string | null;
   reporterEmail: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
   attachmentUrls?: string[] | null;
 }
 
@@ -28,6 +30,8 @@ export interface CreateIncidentPayload {
   affectedCustomers: number;
   reporterName: string;
   reporterEmail: string;
+  latitude?: number;
+  longitude?: number;
   attachments?: File[];
 }
 
@@ -69,6 +73,8 @@ function mapIncident(item: IncidentApiItem): Incident {
     affectedCustomers: item.affectedCustomers ?? 0,
     reportedBy: item.reporterName ?? "Anonymous",
     reporterEmail: item.reporterEmail ?? "N/A",
+    latitude: item.latitude ?? null,
+    longitude: item.longitude ?? null,
     attachmentUrls: item.attachmentUrls ?? [],
   };
 }
@@ -98,6 +104,9 @@ export async function createIncidentApi(payload: CreateIncidentPayload): Promise
           affectedCustomers: payload.affectedCustomers,
           reporterName: payload.reporterName,
           reporterEmail: payload.reporterEmail,
+          ...(payload.latitude != null && payload.longitude != null
+            ? { latitude: payload.latitude, longitude: payload.longitude }
+            : {}),
         }),
       ],
       { type: "application/json" },

@@ -36,6 +36,7 @@ public class OperationsService {
 
     private final IncidentRepository incidentRepository;
     private final AiClassificationOverrideRepository aiClassificationOverrideRepository;
+    private final KnowledgeBaseService knowledgeBaseService;
     private final JavaMailSender mailSender;
     private final RestTemplate restTemplate = new RestTemplate();
     private final List<Map<String, Object>> messageHistory = new ArrayList<>();
@@ -51,6 +52,7 @@ public class OperationsService {
     public OperationsService(
             IncidentRepository incidentRepository,
             AiClassificationOverrideRepository aiClassificationOverrideRepository,
+            KnowledgeBaseService knowledgeBaseService,
             JavaMailSender mailSender,
             @Value("${app.notifications.email.enabled:false}") boolean emailEnabled,
             @Value("${app.notifications.email.from:}") String fromEmailAddress,
@@ -61,6 +63,7 @@ public class OperationsService {
     ) {
         this.incidentRepository = incidentRepository;
         this.aiClassificationOverrideRepository = aiClassificationOverrideRepository;
+        this.knowledgeBaseService = knowledgeBaseService;
         this.mailSender = mailSender;
         this.emailEnabled = emailEnabled;
         this.fromEmailAddress = fromEmailAddress == null ? "" : fromEmailAddress.trim();
@@ -152,6 +155,8 @@ public class OperationsService {
 
     public List<Map<String, Object>> getOutageMapData() {
         return incidentRepository.findAll().stream()
+                .filter(incident -> incident.getStatus() != com.powergrid.incident.model.IncidentStatus.RESOLVED
+                        && incident.getStatus() != com.powergrid.incident.model.IncidentStatus.CLOSED)
                 .map(this::mapOutagePoint)
                 .toList();
     }
@@ -494,7 +499,10 @@ public class OperationsService {
                 .toList();
     }
 
-    public void ensureAdministrator(String requesterEmail) {
+    public void ensureAdministrator(String requesterEmail, String requesterRole) {
+        if (isAdministratorRole(requesterRole)) {
+            return;
+        }
         if (requesterEmail == null || requesterEmail.isBlank()) {
             throw new SecurityException("Unauthorized: missing requester identity.");
         }
@@ -502,28 +510,29 @@ public class OperationsService {
         boolean isAdministrator = listRegisteredUsers().stream()
                 .anyMatch(user ->
                         normalized.equals(user.getOrDefault("email", "").trim().toLowerCase(Locale.ROOT))
-                                && "Administrator".equalsIgnoreCase(user.getOrDefault("role", ""))
+                                && isAdministratorRole(user.getOrDefault("role", ""))
                 );
         if (!isAdministrator) {
             throw new SecurityException("Forbidden: analytics access is restricted to administrators.");
         }
     }
 
+    private boolean isAdministratorRole(String role) {
+        if (role == null || role.isBlank()) {
+            return false;
+        }
+        String normalized = role.trim().toLowerCase(Locale.ROOT);
+        return normalized.equals("administrator")
+                || normalized.equals("admin")
+                || normalized.equals("manager");
+    }
+
     public Map<String, Object> getKnowledgeBaseData() {
-        Map<String, Object> response = new LinkedHashMap<>();
-        response.put("articles", List.of(
-                article("What to do during a power outage", "Customer Guide", 1245),
-                article("How to report an outage", "Getting Started", 987),
-                article("Understanding voltage fluctuations", "Technical", 654),
-                article("Safety tips during electrical work", "Safety", 532)
-        ));
-        response.put("faqs", List.of(
-                Map.of("q", "How long do outages usually last?", "a", "Most incidents are resolved within 2-4 hours depending on root cause."),
-                Map.of("q", "Will I be notified when power returns?", "a", "Yes, restoration updates are sent through SMS and email."),
-                Map.of("q", "Can I track my incident online?", "a", "Use your incident reference number in the Incidents section.")
-        ));
-        response.put("categories", List.of("All Articles", "Customer Guide", "Getting Started", "Technical", "Safety"));
-        return response;
+        return knowledgeBaseService.getKnowledgeBase();
+    }
+
+    public Map<String, Object> getKnowledgeBaseArticle(String articleId) {
+        return knowledgeBaseService.getArticle(articleId);
     }
 
     public Map<String, Object> getResourceDispatchData() {
@@ -771,6 +780,10 @@ public class OperationsService {
         point.put("severity", severity);
         point.put("customers", incident.getAffectedCustomers());
         point.put("position", List.of(coordinates[0], coordinates[1]));
+        point.put(
+                "hasGpsPin",
+                incident.getDistrict() != null && incident.getDistrict().equalsIgnoreCase("GPS pin")
+        );
         return point;
     }
 
@@ -784,14 +797,13 @@ public class OperationsService {
     }
 
     private double[] resolveCoordinates(Incident incident) {
-        String combined = (incident.getLocation() + " " + (incident.getDistrict() == null ? "" : incident.getDistrict())).toLowerCase(Locale.ROOT);
-        if (combined.contains("kigali") || combined.contains("gasabo") || combined.contains("kicukiro") || combined.contains("nyarugenge")) {
-            return new double[]{-1.9441, 30.0619};
+        if (incident.getLatitude() != null && incident.getLongitude() != null) {
+            return new double[]{incident.getLatitude(), incident.getLongitude()};
         }
-        if (combined.contains("musanze")) return new double[]{-1.4998, 29.6342};
-        if (combined.contains("huye")) return new double[]{-2.5967, 29.7394};
-        if (combined.contains("nyagatare")) return new double[]{-1.2986, 30.3262};
-        return new double[]{-1.9441, 30.0619};
+        return com.powergrid.incident.util.RwandaGeoUtil.coordinatesFromAdministrativeText(
+                incident.getDistrict(),
+                incident.getLocation()
+        );
     }
 
     private Map<String, Object> stat(String title, String value, String hint, String tone) {

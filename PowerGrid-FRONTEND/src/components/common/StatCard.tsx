@@ -15,9 +15,9 @@ interface StatCardProps {
 
 export function StatCard({ item }: StatCardProps) {
   return (
-    <article className="rounded-lg border border-blue-100 bg-white p-6 shadow-sm">
-      <p className="text-sm text-[#005BAA]">{item.title}</p>
-      <p className="mt-1 text-3xl font-bold leading-tight text-[#003F7D]">{item.value}</p>
+    <article className="rounded-lg border border-blue-100 bg-white p-4 shadow-sm">
+      <p className="text-xs text-[#005BAA]">{item.title}</p>
+      <p className="mt-1 text-xl font-bold leading-tight text-[#003F7D] sm:text-2xl">{item.value}</p>
       <p className={`mt-3 inline-flex rounded-md px-2.5 py-1 text-xs font-medium ${TONE_MAP[item.tone]}`}>
         {item.hint}
       </p>

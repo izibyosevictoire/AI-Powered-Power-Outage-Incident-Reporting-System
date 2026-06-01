@@ -15,8 +15,8 @@ import { motion } from "framer-motion";
 import { Link } from "react-router";
 import { Button } from "../app/components/ui/button";
 import { BrandLogo } from "../components/brand/BrandLogo";
-import { AppFooter } from "../components/layout/AppFooter";
 import { ContactDialog } from "../components/landing/ContactDialog";
+import { LandingFooter } from "../components/landing/LandingFooter";
 import {
   LandingCard,
   LandingIconBadge,
@@ -77,9 +77,43 @@ const aboutFeatures = [
   { title: "Nationwide coverage", description: "Visibility across districts and communities.", icon: MapPin },
 ];
 
+/** Reserved at bottom of page so expanding the fixed footer never changes scroll height */
+const FOOTER_RESERVE_PX = 384;
+/** Expand when within this distance of the page bottom; collapse only when farther (stops shake) */
+const FOOTER_EXPAND_AT_PX = 400;
+const FOOTER_COLLAPSE_AT_PX = 520;
+
 export function LandingPage() {
   const [contactOpen, setContactOpen] = useState(false);
+  const [footerExpanded, setFooterExpanded] = useState(false);
   const openContact = useCallback(() => setContactOpen(true), []);
+
+  useEffect(() => {
+    let frame = 0;
+    const updateFooter = () => {
+      const distanceFromBottom =
+        document.documentElement.scrollHeight - (window.scrollY + window.innerHeight);
+      setFooterExpanded((prev) => {
+        if (!prev && distanceFromBottom <= FOOTER_EXPAND_AT_PX) return true;
+        if (prev && distanceFromBottom >= FOOTER_COLLAPSE_AT_PX) return false;
+        return prev;
+      });
+    };
+
+    const onScroll = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(updateFooter);
+    };
+
+    updateFooter();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+    };
+  }, []);
 
   useEffect(() => {
     const openFromHash = () => {
@@ -131,7 +165,7 @@ export function LandingPage() {
         </div>
       </header>
 
-      <main className="flex-1">
+      <main className="flex-1" style={{ paddingBottom: FOOTER_RESERVE_PX }}>
         <section id="home" className="relative overflow-hidden bg-gradient-to-br from-[#003F7D] via-[#005BAA] to-[#0066C5]">
           <div className="absolute inset-0 opacity-30 [background-image:radial-gradient(circle_at_15%_20%,_#fff_0,_transparent_35%),radial-gradient(circle_at_85%_10%,_#fbbf24_0,_transparent_30%)]" />
           <div className="relative mx-auto w-full max-w-3xl px-6 py-20 text-center lg:px-8 lg:py-28">
@@ -302,7 +336,7 @@ export function LandingPage() {
         </motion.section>
 
         <motion.section
-          className="mx-auto w-full max-w-7xl px-5 pb-6 lg:px-8"
+          className="mx-auto w-full max-w-7xl scroll-mt-20 px-5 pb-8 lg:px-8"
           initial="hidden"
           whileInView="show"
           viewport={{ once: true, amount: 0.15 }}
@@ -323,7 +357,7 @@ export function LandingPage() {
 
       </main>
 
-      <AppFooter />
+      <LandingFooter expanded={footerExpanded} onContactClick={openContact} />
     </div>
   );
 }

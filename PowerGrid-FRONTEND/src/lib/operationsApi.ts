@@ -35,6 +35,7 @@ export interface OutagePoint {
   severity: "critical" | "high" | "medium";
   customers: number;
   position: [number, number];
+  hasGpsPin?: boolean;
 }
 
 export interface AnalyticsPayload {
@@ -44,16 +45,131 @@ export interface AnalyticsPayload {
   districtBars: { name: string; value: number }[];
 }
 
+export interface KnowledgeArticleSection {
+  heading: string;
+  body: string;
+}
+
+export interface KnowledgeArticle {
+  id: string;
+  title: string;
+  category: string;
+  summary: string;
+  readMinutes: number;
+  views: number;
+  tags?: string[];
+  sections: KnowledgeArticleSection[];
+}
+
+export interface KnowledgeFaq {
+  id: string;
+  q: string;
+  a: string;
+  category: string;
+}
+
 export interface KnowledgeBasePayload {
-  articles: { title: string; category: string; views: number }[];
-  faqs: { q: string; a: string }[];
+  intro: string;
+  articles: KnowledgeArticle[];
+  faqs: KnowledgeFaq[];
   categories: string[];
 }
 
 export interface ResourcesPayload {
-  teams: { name: string; lead: string; status: string; location: string; workload: number; etaMinutes: number; busy: boolean }[];
-  vehicles: { name: string; status: string; location: string; utilization: number }[];
+  technicians: { id: string; name: string; email: string; department: string; region: string }[];
+  teams: {
+    id: string;
+    name: string;
+    leadUserId: string;
+    leadName: string;
+    memberUserIds: string[];
+    memberNames: string[];
+    baseDistrict: string;
+    status: "Available" | "Assigned";
+    memberCount: number;
+  }[];
   dispatchHistory: { id: string; incident: string; team: string; eta: string; time: string; status: string }[];
+  openIncidents: {
+    id: string;
+    type: string;
+    area: string;
+    location: string;
+    district: string;
+    priority: string;
+    affectedCustomers: number;
+    assignedTo: string;
+  }[];
+}
+
+export interface DispatchRecommendation {
+  incidentId: string;
+  incidentDistrict: string;
+  incidentLocation: string;
+  recommendedTeamId: string;
+  recommendedTeamName: string;
+  confidenceScore: number;
+  etaMinutes: number;
+  distanceKm: number;
+  reasoning: string;
+  model: string;
+  alternatives: {
+    teamId: string;
+    teamName: string;
+    baseDistrict: string;
+    confidenceScore: number;
+    etaMinutes: number;
+    distanceKm: number;
+    available: boolean;
+    memberCount: number;
+    reasoning: string;
+  }[];
+}
+
+export async function getResourcesApi() {
+  return apiRequest<ResourcesPayload>("/api/v1/operations/resources");
+}
+
+export async function getDispatchRecommendationApi(incidentId: string) {
+  const query = new URLSearchParams({ incidentId });
+  return apiRequest<DispatchRecommendation>(`/api/v1/operations/resources/recommend?${query}`);
+}
+
+export async function createFieldTeamApi(payload: {
+  name: string;
+  leadUserId: string;
+  memberUserIds: string[];
+  baseDistrict: string;
+}) {
+  return apiRequest<ResourcesPayload["teams"][number]>("/api/v1/operations/resources/teams", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function updateFieldTeamApi(
+  teamId: string,
+  payload: { name: string; leadUserId: string; memberUserIds: string[]; baseDistrict: string },
+) {
+  return apiRequest<ResourcesPayload["teams"][number]>(`/api/v1/operations/resources/teams/${teamId}`, {
+    method: "PUT",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function deleteFieldTeamApi(teamId: string) {
+  return apiRequest<{ message: string }>(`/api/v1/operations/resources/teams/${teamId}`, {
+    method: "DELETE",
+  });
+}
+
+export async function dispatchFieldTeamApi(payload: { incidentId: string; teamId: string }) {
+  return apiRequest<{ message: string; etaMinutes: number; teamName: string; incidentId: string }>(
+    "/api/v1/operations/resources/dispatch",
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    },
+  );
 }
 
 export interface ClassificationQueueItem {
@@ -186,6 +302,66 @@ export async function sendCommunicationApi(payload: {
   });
 }
 
+export interface ChatInboxItem {
+  contactEmail: string;
+  contactName: string;
+  contactRole: string;
+  lastMessage: string;
+  lastMessagePreview: string;
+  lastMessageAt: string;
+  lastSenderEmail: string;
+  unreadCount: number;
+}
+
+export interface ChatMessageItem {
+  id: string;
+  senderEmail: string;
+  senderName: string;
+  recipientEmail: string;
+  recipientName: string;
+  content: string;
+  incidentReference?: string | null;
+  createdAt: string;
+  readByRecipient: boolean;
+}
+
+export interface ChatInboxPayload {
+  inbox: ChatInboxItem[];
+  unreadTotal: number;
+  currentUser: { email: string; name: string };
+}
+
+export async function getChatInboxApi() {
+  return apiRequest<ChatInboxPayload>("/api/v1/operations/chat/inbox");
+}
+
+export async function getChatThreadApi(withEmail: string) {
+  const query = new URLSearchParams({ with: withEmail });
+  return apiRequest<{ withEmail: string; messages: ChatMessageItem[] }>(`/api/v1/operations/chat/thread?${query}`);
+}
+
+export async function sendChatMessageApi(payload: {
+  recipientEmail: string;
+  content: string;
+  incidentReference?: string;
+}) {
+  return apiRequest<ChatMessageItem>("/api/v1/operations/chat/send", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function markChatThreadReadApi(withEmail: string) {
+  return apiRequest<{ message: string }>("/api/v1/operations/chat/read", {
+    method: "POST",
+    body: JSON.stringify({ withEmail }),
+  });
+}
+
+export async function getMessagingContactsApi() {
+  return apiRequest<{ id: string; name: string; email: string; role: string }[]>("/api/v1/auth/messaging/contacts");
+}
+
 export async function getOutagePointsApi() {
   const rows = await apiRequest<OutagePoint[]>("/api/v1/operations/map/outages");
   return rows.map((row) => ({
@@ -202,8 +378,8 @@ export async function getKnowledgeBaseApi() {
   return apiRequest<KnowledgeBasePayload>("/api/v1/operations/knowledge-base");
 }
 
-export async function getResourcesApi() {
-  return apiRequest<ResourcesPayload>("/api/v1/operations/resources");
+export async function getKnowledgeArticleApi(articleId: string) {
+  return apiRequest<KnowledgeArticle>(`/api/v1/operations/knowledge-base/articles/${encodeURIComponent(articleId)}`);
 }
 
 export async function getAiClassificationApi() {

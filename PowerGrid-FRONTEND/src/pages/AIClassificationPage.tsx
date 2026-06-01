@@ -11,8 +11,10 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { ListPagination } from "../components/common/ListPagination";
 import { PageHeader } from "../components/common/PageHeader";
 import { SurfaceCard } from "../components/common/SurfaceCard";
+import { usePagination } from "../hooks/usePagination";
 import { getAiClassificationApi, saveClassificationOverrideApi, type ClassificationQueueItem } from "../lib/operationsApi";
 
 const COLORS = ["#2563eb", "#f59e0b", "#ef4444", "#8b5cf6", "#3b82f6", "#10b981", "#14b8a6"];
@@ -54,6 +56,7 @@ export function AIClassificationPage() {
   }, []);
 
   const active = useMemo(() => queue.find((item) => item.id === selectedIncident) ?? queue[0], [queue, selectedIncident]);
+  const queuePagination = usePagination(queue, 8);
 
   return (
     <div className="space-y-6">
@@ -68,7 +71,7 @@ export function AIClassificationPage() {
           {loading ? <p className="text-sm text-gray-600">Loading classification queue...</p> : null}
           {!loading && queue.length === 0 ? <p className="text-sm text-gray-600">No incidents available for AI classification.</p> : null}
           <div className="space-y-3">
-            {queue.map((incident) => (
+            {queuePagination.paginatedItems.map((incident) => (
               <button
                 key={incident.id}
                 type="button"
@@ -87,6 +90,13 @@ export function AIClassificationPage() {
                 <p className="mt-1 text-xs text-gray-600 line-clamp-2">{incident.text}</p>
               </button>
             ))}
+            <ListPagination
+              page={queuePagination.page}
+              totalPages={queuePagination.totalPages}
+              totalItems={queuePagination.totalItems}
+              pageSize={queuePagination.pageSize}
+              onPageChange={queuePagination.setPage}
+            />
           </div>
         </SurfaceCard>
 

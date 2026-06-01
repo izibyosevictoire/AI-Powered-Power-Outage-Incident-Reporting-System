@@ -9,8 +9,10 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { ListPagination } from "../components/common/ListPagination";
 import { PageHeader } from "../components/common/PageHeader";
 import { SurfaceCard } from "../components/common/SurfaceCard";
+import { usePagination } from "../hooks/usePagination";
 import { downloadBrandedPdf } from "../lib/pdfExport";
 import { getAiModelStatusApi, getAssistantSummaryApi, getPredictiveApi } from "../lib/operationsApi";
 
@@ -108,6 +110,10 @@ export function PredictiveAnalyticsPage() {
       })),
     [equipmentRisk, scenario],
   );
+
+  const recommendationsPagination = usePagination(assistantRecommendations, 5);
+  const riskAreasPagination = usePagination(adjustedRiskAreas, 6);
+  const equipmentPagination = usePagination(adjustedEquipmentRisk, 6);
 
   async function exportPredictionReport() {
     try {
@@ -228,18 +234,25 @@ export function PredictiveAnalyticsPage() {
           {modelStatus.message ? <p className="mt-1 text-xs text-amber-700">{modelStatus.message}</p> : null}
           {assistantRecommendations.length > 0 ? (
             <div className="mt-3 space-y-2">
-              {assistantRecommendations.map((item) => (
+              {recommendationsPagination.paginatedItems.map((item) => (
                 <p key={item} className="rounded-lg border border-blue-100 bg-blue-50 px-3 py-2 text-xs text-blue-800">
                   {item}
                 </p>
               ))}
+              <ListPagination
+                page={recommendationsPagination.page}
+                totalPages={recommendationsPagination.totalPages}
+                totalItems={recommendationsPagination.totalItems}
+                pageSize={recommendationsPagination.pageSize}
+                onPageChange={recommendationsPagination.setPage}
+              />
             </div>
           ) : null}
         </SurfaceCard>
 
         <SurfaceCard title="High-Risk Areas">
           <div className="space-y-3">
-            {adjustedRiskAreas.map((area) => (
+            {riskAreasPagination.paginatedItems.map((area) => (
               <div key={area.area} className="rounded-lg border border-gray-200 p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="font-semibold text-gray-900">{area.area}</p>
@@ -259,12 +272,19 @@ export function PredictiveAnalyticsPage() {
                 <p className="mt-1 text-xs text-gray-500">{area.factor}</p>
               </div>
             ))}
+            <ListPagination
+              page={riskAreasPagination.page}
+              totalPages={riskAreasPagination.totalPages}
+              totalItems={riskAreasPagination.totalItems}
+              pageSize={riskAreasPagination.pageSize}
+              onPageChange={riskAreasPagination.setPage}
+            />
           </div>
         </SurfaceCard>
 
         <SurfaceCard title="Equipment Risk Ranking">
           <div className="space-y-3">
-            {adjustedEquipmentRisk.map((item) => (
+            {equipmentPagination.paginatedItems.map((item) => (
               <div key={item.equipment} className="rounded-lg border border-gray-200 p-4">
                 <p className="font-semibold text-gray-900">{item.equipment}</p>
                 <p className="mt-1 text-sm text-gray-600">{item.location}</p>
@@ -276,6 +296,13 @@ export function PredictiveAnalyticsPage() {
                 </p>
               </div>
             ))}
+            <ListPagination
+              page={equipmentPagination.page}
+              totalPages={equipmentPagination.totalPages}
+              totalItems={equipmentPagination.totalItems}
+              pageSize={equipmentPagination.pageSize}
+              onPageChange={equipmentPagination.setPage}
+            />
           </div>
         </SurfaceCard>
       </div>

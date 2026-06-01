@@ -1,9 +1,13 @@
 import { apiRequest } from "./api";
+import { displayRoleToAssignable, toApiRole, type AdminAssignableRole } from "./roles";
+
+export type { AdminAssignableRole } from "./roles";
 
 export interface AdminUser {
   id: string;
   name: string;
   email: string;
+  phone: string;
   role: string;
   status: string;
   department: string;
@@ -22,8 +26,65 @@ export interface SecurityAuditPayload {
   controls: { label: string; value: string }[];
 }
 
+export interface CreateUserByAdminPayload {
+  fullName: string;
+  email: string;
+  role: AdminAssignableRole;
+  phone: string;
+}
+
+export interface CreateUserByAdminResponse {
+  message: string;
+  email: string;
+  role: string;
+}
+
+export interface UpdateUserByAdminPayload {
+  fullName: string;
+  email: string;
+  phone: string;
+  role: AdminAssignableRole | string;
+}
+
+export { displayRoleToAssignable };
+
 export async function getUsersApi() {
   return apiRequest<AdminUser[]>("/api/v1/auth/users");
+}
+
+export async function updateUserByAdminApi(userId: string, payload: UpdateUserByAdminPayload) {
+  const role =
+    typeof payload.role === "string" && payload.role === "Administrator"
+      ? "ADMINISTRATOR"
+      : toApiRole(payload.role as AdminAssignableRole);
+
+  return apiRequest<AdminUser>(`/api/v1/auth/users/${userId}`, {
+    method: "PATCH",
+    body: JSON.stringify({
+      fullName: payload.fullName,
+      email: payload.email,
+      phone: payload.phone,
+      role,
+    }),
+  });
+}
+
+export async function deleteUserByAdminApi(userId: string) {
+  return apiRequest<{ message: string }>(`/api/v1/auth/users/${userId}`, {
+    method: "DELETE",
+  });
+}
+
+export async function createUserByAdminApi(payload: CreateUserByAdminPayload) {
+  return apiRequest<CreateUserByAdminResponse>("/api/v1/auth/users", {
+    method: "POST",
+    body: JSON.stringify({
+      fullName: payload.fullName,
+      email: payload.email,
+      role: toApiRole(payload.role),
+      phone: payload.phone,
+    }),
+  });
 }
 
 export async function getAccessControlApi() {

@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router";
-import { Bell, LogOut, Menu, Pin, PinOff, X } from "lucide-react";
+import { LogOut, Menu, Pin, PinOff, X } from "lucide-react";
+import { ChatLauncher } from "./ChatLauncher";
+import { NotificationBell } from "./NotificationBell";
+import { roleLabel } from "../../lib/roles";
 import { cn } from "../../app/components/ui/utils";
 import { NAV_ITEMS } from "../../data/mockData";
 import { useAuth } from "../../hooks/useAuth";
@@ -15,13 +18,10 @@ const PAGE_LABELS: Record<string, string> = {
   "/report": "Report Incident",
   "/incidents": "Incidents",
   "/map": "Outage Map",
-  "/classification": "AI Classification",
-  "/monitoring": "Incident Monitoring",
   "/analytics": "Analytics",
   "/predictive": "Predictive Analytics",
-  "/rca": "Root Cause Analysis",
+  "/reports": "Overall Reports",
   "/resources": "Dispatch & Resources",
-  "/communications": "Communications",
   "/knowledge": "Knowledge Base",
   "/users": "User Management",
   "/access-control": "Access Control",
@@ -45,7 +45,7 @@ function readSidebarPinned() {
 function UserBadge({ expanded }: { expanded: boolean }) {
   const { user } = useAuth();
   if (!user) return null;
-  const displayRole = user.role === "staff" ? "technician" : user.role;
+  const displayRole = roleLabel(user.role).toLowerCase();
   const initials = user.name
     .split(" ")
     .map((word) => word[0])
@@ -182,6 +182,13 @@ export function AppShell() {
     }
   }, [pinned]);
 
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      window.dispatchEvent(new Event("resize"));
+    }, 220);
+    return () => window.clearTimeout(timer);
+  }, [sidebarWidth]);
+
   return (
     <div className="flex h-screen overflow-hidden bg-[#f3f8fe]">
       {/* Desktop: collapsed rail expands on hover */}
@@ -220,16 +227,16 @@ export function AppShell() {
             >
               {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
             </button>
-            <h2 className="text-lg font-semibold text-[#003F7D]">{getPageTitle(location.pathname)}</h2>
+            <h2 className="text-base font-semibold text-[#003F7D]">{getPageTitle(location.pathname)}</h2>
           </div>
-          <button type="button" className="relative rounded-md border border-blue-200 p-2 text-[#005BAA]">
-            <Bell className="h-4 w-4" />
-            <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-red-500" />
-          </button>
+          <div className="flex items-center gap-2">
+            <ChatLauncher />
+            <NotificationBell />
+          </div>
         </header>
 
-        <main className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-          <div className="flex-1 p-4 lg:p-6">
+        <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
+          <div className="min-w-0 flex-1 p-4 text-sm lg:p-5">
             <Outlet />
           </div>
           <AppFooter />

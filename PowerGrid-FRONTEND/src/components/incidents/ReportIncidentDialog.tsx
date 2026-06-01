@@ -7,7 +7,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "../../app/components/ui/dialog";
-import { ReportIncidentForm } from "./ReportIncidentForm";
+import { MapPinLink } from "../map/MapPinLink";
+import { ReportIncidentForm, type ReportIncidentSuccess } from "./ReportIncidentForm";
 
 type ReportIncidentDialogProps = {
   open: boolean;
@@ -16,26 +17,36 @@ type ReportIncidentDialogProps = {
 };
 
 export function ReportIncidentDialog({ open, onOpenChange, onSubmitted }: ReportIncidentDialogProps) {
-  const [submittedId, setSubmittedId] = useState("");
+  const [submitted, setSubmitted] = useState<ReportIncidentSuccess | null>(null);
 
   const handleOpenChange = (next: boolean) => {
-    if (!next) setSubmittedId("");
+    if (!next) setSubmitted(null);
     onOpenChange(next);
   };
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
-        {submittedId ? (
+        {submitted ? (
           <div className="py-2 text-center">
             <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-blue-100 text-2xl text-[#005BAA]">✓</div>
             <DialogHeader className="mt-4 items-center text-center">
               <DialogTitle className="text-[#003F7D]">Incident reported</DialogTitle>
-              <DialogDescription>Your report has been recorded. Reference: {submittedId}</DialogDescription>
+              <DialogDescription>Your report has been recorded. Reference: {submitted.id}</DialogDescription>
             </DialogHeader>
-            <div className="mt-5 flex justify-center gap-2">
+            {submitted.latitude != null && submitted.longitude != null ? (
+              <div className="mt-3 flex justify-center">
+                <MapPinLink
+                  incidentId={submitted.id}
+                  latitude={submitted.latitude}
+                  longitude={submitted.longitude}
+                  className="inline-flex items-center gap-1 text-[13px] font-semibold text-[#005BAA] hover:text-[#003F7D] hover:underline"
+                />
+              </div>
+            ) : null}
+            <div className="mt-5 flex flex-wrap justify-center gap-2">
               <Link
-                to={`/incidents/${submittedId}`}
+                to={`/incidents/${submitted.id}`}
                 onClick={() => handleOpenChange(false)}
                 className="rounded-lg bg-[#005BAA] px-4 py-2 text-[13px] font-semibold text-white hover:bg-[#003F7D]"
               >
@@ -57,8 +68,8 @@ export function ReportIncidentDialog({ open, onOpenChange, onSubmitted }: Report
               <DialogDescription>Submit an outage or electrical issue in your area.</DialogDescription>
             </DialogHeader>
             <ReportIncidentForm
-              onSuccess={(id) => {
-                setSubmittedId(id);
+              onSuccess={(result) => {
+                setSubmitted(result);
                 onSubmitted?.();
               }}
               onCancel={() => handleOpenChange(false)}

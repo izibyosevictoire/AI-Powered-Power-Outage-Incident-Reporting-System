@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
+import { ListPagination } from "../components/common/ListPagination";
 import { PageHeader } from "../components/common/PageHeader";
 import { StatCard } from "../components/common/StatCard";
 import { SurfaceCard } from "../components/common/SurfaceCard";
+import { usePagination } from "../hooks/usePagination";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { downloadCsv } from "../lib/csvExport";
 import { downloadBrandedPdf } from "../lib/pdfExport";
@@ -106,34 +108,45 @@ function RecordsTable({
   columns: { key: string; label: string }[];
   rows: Record<string, string | number>[];
 }) {
+  const pagination = usePagination(rows, 8);
+
   return (
     <SurfaceCard title={title}>
       {rows.length === 0 ? (
         <p className="text-sm text-gray-600">No records available.</p>
       ) : (
-        <div className="overflow-x-auto">
-          <table className="min-w-full text-left text-sm">
-            <thead>
-              <tr className="border-b border-gray-200 text-xs uppercase tracking-wide text-gray-500">
-                {columns.map((column) => (
-                  <th key={column.key} className="px-3 py-2 font-medium">
-                    {column.label}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row, index) => (
-                <tr key={`${title}-${index}`} className="border-b border-gray-100">
+        <div className="space-y-3">
+          <div className="overflow-x-auto">
+            <table className="min-w-full text-left text-sm">
+              <thead>
+                <tr className="border-b border-gray-200 text-xs uppercase tracking-wide text-gray-500">
                   {columns.map((column) => (
-                    <td key={column.key} className="px-3 py-2 text-gray-700">
-                      {String(row[column.key] ?? "—")}
-                    </td>
+                    <th key={column.key} className="px-3 py-2 font-medium">
+                      {column.label}
+                    </th>
                   ))}
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {pagination.paginatedItems.map((row, index) => (
+                  <tr key={`${title}-${pagination.page}-${index}`} className="border-b border-gray-100">
+                    {columns.map((column) => (
+                      <td key={column.key} className="px-3 py-2 text-gray-700">
+                        {String(row[column.key] ?? "—")}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <ListPagination
+            page={pagination.page}
+            totalPages={pagination.totalPages}
+            totalItems={pagination.totalItems}
+            pageSize={pagination.pageSize}
+            onPageChange={pagination.setPage}
+          />
         </div>
       )}
     </SurfaceCard>

@@ -35,3 +35,10 @@ body::-webkit-scrollbar,
 [data-slot='scroll-area-scrollbar'] {
   display: none !important;
 }
+
+/* Leaflet must track parent size when app layout width changes */
+.leaflet-container {
+  width: 100%;
+  height: 100%;
+  background: #e8eef4;
+}

@@ -1,25 +1,60 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { ListPagination } from "../components/common/ListPagination";
 import { PageHeader } from "../components/common/PageHeader";
 import { SurfaceCard } from "../components/common/SurfaceCard";
+import { SettingsToggleRow } from "../components/settings/SettingsToggleRow";
+import { settingsBtnPrimary, settingsBtnSecondary, settingsInputClass, settingsTabClass } from "../components/settings/settingsUi";
+import { useAuth } from "../hooks/useAuth";
+import { usePagination } from "../hooks/usePagination";
 import { downloadBrandedPdf } from "../lib/pdfExport";
-import { getSettingsApi, getSettingsAuditApi, updateSettingsPasswordApi, updateSettingsPreferencesApi, updateSettingsProfileApi } from "../lib/settingsApi";
+import {
+  notificationOptionsForRole,
+  settingsTabsForRole,
+  systemOptionsForRole,
+  type SettingsTab,
+} from "../lib/settingsPageConfig";
+import {
+  getSettingsApi,
+  getSettingsAuditApi,
+  updateSettingsPasswordApi,
+  updateSettingsPreferencesApi,
+  updateSettingsProfileApi,
+  type SettingsPayload,
+} from "../lib/settingsApi";
+import type { UserRole } from "../types/app";
 
-type Tab = "profile" | "notifications" | "security" | "audit" | "system";
+function isNotificationKey(key: string): key is keyof SettingsPayload["notifications"] {
+  return (
+    key === "notifyAssignments" ||
+    key === "notifyStatusUpdates" ||
+    key === "notifyTeamMentions" ||
+    key === "notifyDailySummary" ||
+    key === "notifyCriticalSms"
+  );
+}
 
 export function SettingsPage() {
-  const [tab, setTab] = useState<Tab>("profile");
+  const { user, updateSessionProfile } = useAuth();
+  const role: UserRole = user?.role ?? "customer";
+  const tabs = useMemo(() => settingsTabsForRole(role), [role]);
+  const notificationOptions = useMemo(() => notificationOptionsForRole(role), [role]);
+  const systemOptions = useMemo(() => systemOptionsForRole(role), [role]);
+
+  const [tab, setTab] = useState<SettingsTab>("profile");
   const [loading, setLoading] = useState(true);
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [savingPassword, setSavingPassword] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [profile, setProfile] = useState({ fullName: "", email: "", phone: "", department: "", region: "" });
-  const [notifications, setNotifications] = useState({
+  const [notifications, setNotifications] = useState<SettingsPayload["notifications"]>({
     notifyAssignments: true,
     notifyStatusUpdates: true,
     notifyTeamMentions: true,
     notifyDailySummary: true,
-    notifyCriticalSms: true,
+    notifyCriticalSms: false,
   });
-  const [systemPreferences, setSystemPreferences] = useState({
+  const [systemPreferences, setSystemPreferences] = useState<SettingsPayload["system"]>({
     autoSaveDrafts: true,
     offlineMode: false,
     aiClassification: true,
@@ -28,6 +63,13 @@ export function SettingsPage() {
   });
   const [auditRows, setAuditRows] = useState<{ id: string; timestamp: string; action: string }[]>([]);
   const [passwordForm, setPasswordForm] = useState({ currentPassword: "", newPassword: "", confirmPassword: "" });
+  const auditPagination = usePagination(auditRows, 8);
+
+  const isCustomer = role === "customer";
+
+  useEffect(() => {
+    if (!tabs.includes(tab)) setTab(tabs[0] ?? "profile");
+  }, [tab, tabs]);
 
   useEffect(() => {
     let mounted = true;
@@ -52,255 +94,284 @@ export function SettingsPage() {
     };
   }, []);
 
-  return (
-    <div className="space-y-6">
-      <PageHeader title="Settings" subtitle="Manage your account and system preferences." />
-      {loading ? <p className="text-sm text-gray-600">Loading settings...</p> : null}
-      {error ? <p className="text-sm font-medium text-red-600">{error}</p> : null}
-      {message ? <p className="text-sm font-medium text-blue-700">{message}</p> : null}
+  async function savePreference(key: string, value: boolean) {
+    const payload = {
+      ...notifications,
+      ...systemPreferences,
+      [key]: value,
+    };
+    const settings = await updateSettingsPreferencesApi(payload);
+    setNotifications(settings.notifications);
+    setSystemPreferences(settings.system);
+    setAuditRows(settings.audit ?? auditRows);
+    setMessage("Preference saved.");
+    setError("");
+  }
 
-      <div className="flex flex-wrap gap-2 rounded-lg bg-gray-100 p-1">
-        {(["profile", "notifications", "security", "audit", "system"] as const).map((item) => (
-          <button
-            key={item}
-            onClick={() => setTab(item)}
-            className={`rounded-md px-3 py-2 text-sm font-medium capitalize ${tab === item ? "bg-white text-gray-900 shadow-sm" : "text-gray-600"}`}
-          >
-            {item}
+  async function handleSaveProfile() {
+    try {
+      setSavingProfile(true);
+      setError("");
+      const settings = await updateSettingsProfileApi({
+        fullName: profile.fullName,
+        phone: profile.phone,
+        department: isCustomer ? "" : profile.department,
+        region: profile.region,
+      });
+      setProfile(settings.profile);
+      setAuditRows(settings.audit ?? auditRows);
+      updateSessionProfile({
+        name: settings.profile.fullName,
+        phone: settings.profile.phone,
+        department: settings.profile.department,
+      });
+      setMessage("Profile updated successfully.");
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : "Unable to update profile.");
+    } finally {
+      setSavingProfile(false);
+    }
+  }
+
+  async function handleUpdatePassword() {
+    try {
+      setSavingPassword(true);
+      setError("");
+      const response = await updateSettingsPasswordApi(passwordForm);
+      setMessage(response.message);
+      setPasswordForm({ currentPassword: "", newPassword: "", confirmPassword: "" });
+      const audit = await getSettingsAuditApi();
+      setAuditRows(audit);
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : "Unable to update password.");
+    } finally {
+      setSavingPassword(false);
+    }
+  }
+
+  function readToggleValue(key: string) {
+    if (isNotificationKey(key)) return notifications[key];
+    return systemPreferences[key as keyof SettingsPayload["system"]];
+  }
+
+  return (
+    <div className="mx-auto w-full max-w-3xl space-y-4">
+      <PageHeader
+        title="Settings"
+        subtitle={
+          isCustomer
+            ? "Update your profile, notifications, password, and view or export your audit log."
+            : "Manage your account, alerts, security, and audit trail."
+        }
+      />
+
+      {loading ? <p className="text-xs text-gray-600">Loading your settings…</p> : null}
+      {error ? (
+        <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700">{error}</p>
+      ) : null}
+      {message ? (
+        <p className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-medium text-[#003F7D]">{message}</p>
+      ) : null}
+
+      <div className="flex flex-wrap gap-1 rounded-lg bg-gray-100 p-1">
+        {tabs.map((item) => (
+          <button key={item} type="button" onClick={() => setTab(item)} className={settingsTabClass(tab === item)}>
+            {item.charAt(0).toUpperCase() + item.slice(1)}
           </button>
         ))}
       </div>
 
       {tab === "profile" ? (
-        <SurfaceCard title="Profile Information">
-          <div className="grid gap-4 md:grid-cols-2">
-            <input
-              className="h-10 rounded-lg border border-gray-300 px-3 text-sm text-gray-700 md:col-span-2"
-              value={profile.fullName}
-              onChange={(event) => setProfile((current) => ({ ...current, fullName: event.target.value }))}
-              placeholder="Full name"
-            />
-            <input className="h-10 rounded-lg border border-gray-300 px-3 text-sm text-gray-700 md:col-span-2 bg-gray-50" value={profile.email} disabled />
-            <input
-              className="h-10 rounded-lg border border-gray-300 px-3 text-sm text-gray-700"
-              value={profile.phone}
-              onChange={(event) => setProfile((current) => ({ ...current, phone: event.target.value }))}
-              placeholder="Phone"
-            />
-            <input
-              className="h-10 rounded-lg border border-gray-300 px-3 text-sm text-gray-700"
-              value={profile.department}
-              onChange={(event) => setProfile((current) => ({ ...current, department: event.target.value }))}
-              placeholder="Department"
-            />
-            <input
-              className="h-10 rounded-lg border border-gray-300 px-3 text-sm text-gray-700 md:col-span-2"
-              value={profile.region}
-              onChange={(event) => setProfile((current) => ({ ...current, region: event.target.value }))}
-              placeholder="Region / location"
-            />
-            <button
-              onClick={async () => {
-                try {
-                  const settings = await updateSettingsProfileApi({
-                    fullName: profile.fullName,
-                    phone: profile.phone,
-                    department: profile.department,
-                    region: profile.region,
-                  });
-                  setProfile(settings.profile);
-                  setAuditRows(settings.audit ?? auditRows);
-                  setMessage("Profile settings updated.");
-                  setError("");
-                } catch (saveError) {
-                  setError(saveError instanceof Error ? saveError.message : "Unable to update profile settings.");
-                }
-              }}
-              className="rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white md:col-span-2"
-            >
-              Save Profile Settings
-            </button>
+        <SurfaceCard title="Profile" bodyClassName="p-4">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="block sm:col-span-2">
+              <span className="mb-1 block text-[11px] font-medium text-gray-600">Full name</span>
+              <input
+                className={settingsInputClass}
+                value={profile.fullName}
+                onChange={(event) => setProfile((current) => ({ ...current, fullName: event.target.value }))}
+              />
+            </label>
+            <label className="block sm:col-span-2">
+              <span className="mb-1 block text-[11px] font-medium text-gray-600">Email</span>
+              <input className={`${settingsInputClass} bg-gray-50 text-gray-500`} value={profile.email} disabled />
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-[11px] font-medium text-gray-600">Phone</span>
+              <input
+                className={settingsInputClass}
+                value={profile.phone}
+                onChange={(event) => setProfile((current) => ({ ...current, phone: event.target.value }))}
+                placeholder="+250 …"
+              />
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-[11px] font-medium text-gray-600">
+                {isCustomer ? "District / area" : "Region"}
+              </span>
+              <input
+                className={settingsInputClass}
+                value={profile.region}
+                onChange={(event) => setProfile((current) => ({ ...current, region: event.target.value }))}
+              />
+            </label>
+            {!isCustomer ? (
+              <label className="block sm:col-span-2">
+                <span className="mb-1 block text-[11px] font-medium text-gray-600">Department</span>
+                <input
+                  className={settingsInputClass}
+                  value={profile.department}
+                  onChange={(event) => setProfile((current) => ({ ...current, department: event.target.value }))}
+                />
+              </label>
+            ) : null}
+            <div className="sm:col-span-2">
+              <button type="button" className={settingsBtnPrimary} disabled={savingProfile} onClick={() => void handleSaveProfile()}>
+                {savingProfile ? "Saving…" : "Save profile"}
+              </button>
+            </div>
           </div>
         </SurfaceCard>
       ) : null}
 
       {tab === "notifications" ? (
-        <SurfaceCard title="Notification Preferences">
-          <div className="space-y-3 text-sm">
-            {[
-              ["New incident assignments", "notifyAssignments"],
-              ["Status updates", "notifyStatusUpdates"],
-              ["Team mentions", "notifyTeamMentions"],
-              ["Daily summary", "notifyDailySummary"],
-              ["Critical incidents by SMS", "notifyCriticalSms"],
-            ].map(([label, key]) => (
-              <label key={key} className="flex items-center justify-between rounded-lg border border-gray-200 px-3 py-2">
-                <span className="text-gray-700">{label}</span>
-                <input
-                  type="checkbox"
-                  checked={notifications[key as keyof typeof notifications]}
-                  onChange={(event) =>
-                    setNotifications((current) => ({ ...current, [key]: event.target.checked }))
-                  }
-                />
-              </label>
+        <SurfaceCard title="Notifications" subtitle="Changes save after you confirm each toggle." bodyClassName="p-4">
+          <div className="space-y-2">
+            {notificationOptions.map((option) => (
+              <SettingsToggleRow
+                key={option.key}
+                label={option.label}
+                description={option.description}
+                checked={readToggleValue(option.key)}
+                onConfirmChange={(next) => savePreference(option.key, next)}
+              />
             ))}
-            <button
-              onClick={async () => {
-                try {
-                  const settings = await updateSettingsPreferencesApi({
-                    ...notifications,
-                    ...systemPreferences,
-                  });
-                  setNotifications(settings.notifications);
-                  setSystemPreferences(settings.system);
-                  setAuditRows(settings.audit ?? auditRows);
-                  setMessage("Notification preferences saved.");
-                  setError("");
-                } catch (saveError) {
-                  setError(saveError instanceof Error ? saveError.message : "Unable to save notification preferences.");
-                }
-              }}
-              className="rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white"
-            >
-              Save Notification Preferences
-            </button>
           </div>
         </SurfaceCard>
       ) : null}
 
       {tab === "security" ? (
-        <SurfaceCard title="Security Settings">
+        <SurfaceCard title="Password" bodyClassName="p-4">
           <div className="max-w-md space-y-3">
-            <input
-              type="password"
-              className="h-10 w-full rounded-lg border border-gray-300 px-3 text-sm text-gray-700"
-              placeholder="Current password"
-              value={passwordForm.currentPassword}
-              onChange={(event) => setPasswordForm((current) => ({ ...current, currentPassword: event.target.value }))}
-            />
-            <input
-              type="password"
-              className="h-10 w-full rounded-lg border border-gray-300 px-3 text-sm text-gray-700"
-              placeholder="New password"
-              value={passwordForm.newPassword}
-              onChange={(event) => setPasswordForm((current) => ({ ...current, newPassword: event.target.value }))}
-            />
-            <input
-              type="password"
-              className="h-10 w-full rounded-lg border border-gray-300 px-3 text-sm text-gray-700"
-              placeholder="Confirm new password"
-              value={passwordForm.confirmPassword}
-              onChange={(event) => setPasswordForm((current) => ({ ...current, confirmPassword: event.target.value }))}
-            />
+            <label className="block">
+              <span className="mb-1 block text-[11px] font-medium text-gray-600">Current password</span>
+              <input
+                type="password"
+                className={settingsInputClass}
+                value={passwordForm.currentPassword}
+                onChange={(event) => setPasswordForm((current) => ({ ...current, currentPassword: event.target.value }))}
+              />
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-[11px] font-medium text-gray-600">New password</span>
+              <input
+                type="password"
+                className={settingsInputClass}
+                value={passwordForm.newPassword}
+                onChange={(event) => setPasswordForm((current) => ({ ...current, newPassword: event.target.value }))}
+              />
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-[11px] font-medium text-gray-600">Confirm new password</span>
+              <input
+                type="password"
+                className={settingsInputClass}
+                value={passwordForm.confirmPassword}
+                onChange={(event) => setPasswordForm((current) => ({ ...current, confirmPassword: event.target.value }))}
+              />
+            </label>
             <button
-              onClick={async () => {
-                try {
-                  const response = await updateSettingsPasswordApi(passwordForm);
-                  setMessage(response.message);
-                  setError("");
-                  setPasswordForm({ currentPassword: "", newPassword: "", confirmPassword: "" });
-                  const audit = await getSettingsAuditApi();
-                  setAuditRows(audit);
-                } catch (saveError) {
-                  setError(saveError instanceof Error ? saveError.message : "Unable to update password.");
-                }
-              }}
-              className="rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white"
+              type="button"
+              className={settingsBtnPrimary}
+              disabled={savingPassword}
+              onClick={() => void handleUpdatePassword()}
             >
-              Update Password
+              {savingPassword ? "Updating…" : "Update password"}
             </button>
           </div>
         </SurfaceCard>
       ) : null}
 
       {tab === "audit" ? (
-        <SurfaceCard title="Audit & Compliance">
-          <div className="space-y-3 text-sm text-gray-700">
-            <div className="flex gap-2">
+        <SurfaceCard
+          title="Audit log"
+          subtitle={
+            isCustomer
+              ? "See how your account is used: profile, notification, and password changes. Refresh the list or download a PDF audit report."
+              : "Track settings and security changes on your account. Export a PDF for compliance or review."
+          }
+          bodyClassName="p-4"
+        >
+          <div className="space-y-3">
+            <div className="flex flex-wrap gap-2">
               <button
+                type="button"
+                className={settingsBtnSecondary}
                 onClick={async () => {
                   try {
                     const rows = await getSettingsAuditApi();
                     setAuditRows(rows);
                     setError("");
+                    setMessage("Audit log refreshed.");
                   } catch (loadError) {
                     setError(loadError instanceof Error ? loadError.message : "Unable to load audit log.");
                   }
                 }}
-                className="rounded-lg border border-gray-300 px-3 py-2"
               >
-                Refresh Logs
+                Refresh log
               </button>
               <button
+                type="button"
+                className={settingsBtnSecondary}
                 onClick={() => {
                   const lines = auditRows.length
                     ? auditRows.map((row) => `${row.timestamp} | ${row.id} | ${row.action}`)
-                    : ["No audit logs available."];
-                  void downloadBrandedPdf("settings-audit-log.pdf", "Settings Audit Log", lines, {
-                    reportSubtitle: "System configuration and security audit trail",
+                    : ["No audit entries recorded yet."];
+                  void downloadBrandedPdf("powergrid-audit-log.pdf", "PowerGrid Audit Log", lines, {
+                    reportSubtitle: isCustomer
+                      ? "Customer account audit — settings and security activity"
+                      : "Account settings and security audit trail",
                   });
                 }}
-                className="rounded-lg border border-gray-300 px-3 py-2"
               >
-                Download Logs (PDF)
+                Generate PDF audit
               </button>
             </div>
             <div className="space-y-2">
-              {auditRows.map((row) => (
-                <div key={`${row.id}-${row.timestamp}`} className="rounded-lg border border-gray-200 p-3">
-                  <p className="text-xs text-gray-500">{row.timestamp}</p>
-                  <p className="text-sm font-medium text-gray-900">{row.id}</p>
-                  <p className="text-sm text-gray-700">{row.action}</p>
+              {auditPagination.paginatedItems.map((row) => (
+                <div key={`${row.id}-${row.timestamp}`} className="rounded-lg border border-blue-100 px-3 py-2">
+                  <p className="text-[10px] text-gray-500">{row.timestamp}</p>
+                  <p className="text-xs font-medium text-gray-900">{row.action}</p>
                 </div>
               ))}
-              {auditRows.length === 0 ? <p className="text-sm text-gray-500">No audit logs yet.</p> : null}
+              <ListPagination
+                compact
+                page={auditPagination.page}
+                totalPages={auditPagination.totalPages}
+                totalItems={auditPagination.totalItems}
+                pageSize={auditPagination.pageSize}
+                onPageChange={auditPagination.setPage}
+              />
+              {auditRows.length === 0 ? (
+                <p className="text-xs text-gray-500">No audit entries yet. Changes you make in Settings will appear here.</p>
+              ) : null}
             </div>
           </div>
         </SurfaceCard>
       ) : null}
 
-      {tab === "system" ? (
-        <SurfaceCard title="System Preferences">
-          <div className="space-y-3 text-sm">
-            {[
-              ["Auto-save drafts", "autoSaveDrafts"],
-              ["Offline mode", "offlineMode"],
-              ["AI incident classification", "aiClassification"],
-              ["Predictive analytics", "predictiveAnalytics"],
-              ["Smart recommendations", "smartRecommendations"],
-            ].map(([label, key]) => (
-              <label key={key} className="flex items-center justify-between rounded-lg border border-gray-200 px-3 py-2">
-                <span className="text-gray-700">{label}</span>
-                <input
-                  type="checkbox"
-                  checked={systemPreferences[key as keyof typeof systemPreferences]}
-                  onChange={(event) =>
-                    setSystemPreferences((current) => ({ ...current, [key]: event.target.checked }))
-                  }
-                />
-              </label>
+      {tab === "system" && systemOptions.length > 0 ? (
+        <SurfaceCard title="System preferences" subtitle="Administrator options — confirm each change." bodyClassName="p-4">
+          <div className="space-y-2">
+            {systemOptions.map((option) => (
+              <SettingsToggleRow
+                key={option.key}
+                label={option.label}
+                description={option.description}
+                checked={readToggleValue(option.key)}
+                onConfirmChange={(next) => savePreference(option.key, next)}
+              />
             ))}
-            <button
-              onClick={async () => {
-                try {
-                  const settings = await updateSettingsPreferencesApi({
-                    ...notifications,
-                    ...systemPreferences,
-                  });
-                  setNotifications(settings.notifications);
-                  setSystemPreferences(settings.system);
-                  setAuditRows(settings.audit ?? auditRows);
-                  setMessage("System preferences saved.");
-                  setError("");
-                } catch (saveError) {
-                  setError(saveError instanceof Error ? saveError.message : "Unable to save system preferences.");
-                }
-              }}
-              className="rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white"
-            >
-              Save System Preferences
-            </button>
           </div>
         </SurfaceCard>
       ) : null}

@@ -12,13 +12,13 @@ export function LandingFooter({ expanded, onContactClick }: LandingFooterProps) 
   return (
     <footer
       className={cn(
-        "fixed bottom-0 left-0 right-0 z-50 border-t border-gray-200 bg-white/95 backdrop-blur-sm transition-all duration-300 ease-out",
+        "fixed bottom-0 left-0 right-0 z-50 border-t border-gray-200 bg-white/95 backdrop-blur-sm transition-[box-shadow] duration-300 ease-out",
         expanded && "shadow-[0_-8px_32px_rgba(0,0,0,0.08)]",
       )}
     >
       <div
         className={cn(
-          "mx-auto w-full max-w-7xl overflow-hidden transition-all duration-300 ease-out",
+          "mx-auto w-full max-w-7xl overflow-hidden transition-[max-height,padding] duration-300 ease-out",
           expanded ? "max-h-96 px-6 py-6 lg:px-8" : "max-h-11 px-4 py-2.5",
         )}
       >

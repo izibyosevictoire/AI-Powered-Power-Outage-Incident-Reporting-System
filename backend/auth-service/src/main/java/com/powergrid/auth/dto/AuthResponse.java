@@ -13,8 +13,19 @@ public class AuthResponse {
     private String department;
     private String region;
     private Boolean emailVerified;
+    private Boolean mustChangePassword;
 
-    public AuthResponse(UUID userId, String fullName, String email, UserRole role, String phone, String department, String region, Boolean emailVerified) {
+    public AuthResponse(
+            UUID userId,
+            String fullName,
+            String email,
+            UserRole role,
+            String phone,
+            String department,
+            String region,
+            Boolean emailVerified,
+            Boolean mustChangePassword
+    ) {
         this.userId = userId;
         this.fullName = fullName;
         this.email = email;
@@ -23,6 +34,11 @@ public class AuthResponse {
         this.department = department;
         this.region = region;
         this.emailVerified = emailVerified;
+        this.mustChangePassword = mustChangePassword;
+    }
+
+    public Boolean getMustChangePassword() {
+        return mustChangePassword;
     }
 
     public UUID getUserId() {

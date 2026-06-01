@@ -9,11 +9,13 @@ import {
   readStoredUser,
   writeStoredUser,
 } from "../lib/authStorage";
+import { normalizeRole } from "../lib/roles";
 
 interface AuthState {
   user: User | null;
   isAuthenticated: boolean;
-  login: (email: string, password: string) => Promise<{ ok: boolean; message?: string }>;
+  login: (email: string, password: string) => Promise<{ ok: boolean; message?: string; mustChangePassword?: boolean }>;
+  establishSession: (user: User) => void;
   register: (payload: {
     name: string;
     email: string;
@@ -26,18 +28,13 @@ interface AuthState {
   verifyEmail: (email: string, code: string) => Promise<{ ok: boolean; message?: string }>;
   resendVerification: (email: string) => Promise<{ ok: boolean; message?: string }>;
   logout: () => void;
+  updateSessionProfile: (patch: { name?: string; phone?: string; department?: string }) => void;
 }
 
 const AuthContext = createContext<AuthState | null>(null);
 
 function normalizeUser(user: User): User {
-  const role =
-    user.role === "manager"
-      ? "administrator"
-      : user.role === "staff" || user.role === "supervisor" || user.role === "administrator"
-        ? user.role
-        : "customer";
-  return { ...user, role };
+  return { ...user, role: normalizeRole(user.role) };
 }
 
 export function AuthProvider({ children }: PropsWithChildren) {
@@ -51,6 +48,9 @@ export function AuthProvider({ children }: PropsWithChildren) {
         try {
           const account = await loginApi(email, password);
           const normalizedUser = normalizeUser(account);
+          if (normalizedUser.mustChangePassword) {
+            return { ok: true, mustChangePassword: true };
+          }
           setUser(normalizedUser);
           writeStoredUser(normalizedUser);
           return { ok: true };
@@ -58,6 +58,11 @@ export function AuthProvider({ children }: PropsWithChildren) {
           const message = error instanceof Error ? error.message : "Login failed.";
           return { ok: false, message };
         }
+      },
+      establishSession: (sessionUser) => {
+        const normalizedUser = normalizeUser({ ...sessionUser, mustChangePassword: false });
+        setUser(normalizedUser);
+        writeStoredUser(normalizedUser);
       },
       register: async ({ name, email, password, role, phone, region, department }) => {
         try {
@@ -98,6 +103,19 @@ export function AuthProvider({ children }: PropsWithChildren) {
         setUser(null);
         clearStoredUser();
         bumpLoginFormResetKey();
+      },
+      updateSessionProfile: (patch) => {
+        setUser((current) => {
+          if (!current) return current;
+          const next = normalizeUser({
+            ...current,
+            ...(patch.name !== undefined ? { name: patch.name } : {}),
+            ...(patch.phone !== undefined ? { phone: patch.phone } : {}),
+            ...(patch.department !== undefined ? { department: patch.department } : {}),
+          });
+          writeStoredUser(next);
+          return next;
+        });
       },
     }),
     [user],

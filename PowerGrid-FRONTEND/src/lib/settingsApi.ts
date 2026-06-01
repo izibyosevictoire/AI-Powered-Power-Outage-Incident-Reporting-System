@@ -1,6 +1,7 @@
 import { apiRequest } from "./api";
 
 export interface SettingsPayload {
+  role?: string;
   profile: {
     fullName: string;
     email: string;

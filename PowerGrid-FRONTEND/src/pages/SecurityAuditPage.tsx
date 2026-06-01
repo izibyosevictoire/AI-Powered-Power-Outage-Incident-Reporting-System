@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
+import { ListPagination } from "../components/common/ListPagination";
 import { PageHeader } from "../components/common/PageHeader";
 import { SurfaceCard } from "../components/common/SurfaceCard";
+import { usePagination } from "../hooks/usePagination";
 import { getSecurityAuditApi } from "../lib/adminApi";
 
 function severityClass(severity: string) {
@@ -36,6 +38,8 @@ export function SecurityAuditPage() {
   }, []);
 
   const visibleLogs = logs.filter((log) => filter === "all" || log.severity === filter);
+  const logsPagination = usePagination(visibleLogs, 8, [filter]);
+  const anomaliesPagination = usePagination(anomalies, 6);
 
   return (
     <div className="space-y-6">
@@ -76,7 +80,7 @@ export function SecurityAuditPage() {
           </div>
 
           <div className="space-y-3">
-            {visibleLogs.map((log) => (
+            {logsPagination.paginatedItems.map((log) => (
               <div key={log.id} className="rounded-lg border border-gray-200 p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-sm font-semibold text-gray-900">{log.id}</p>
@@ -90,12 +94,19 @@ export function SecurityAuditPage() {
                 </p>
               </div>
             ))}
+            <ListPagination
+              page={logsPagination.page}
+              totalPages={logsPagination.totalPages}
+              totalItems={logsPagination.totalItems}
+              pageSize={logsPagination.pageSize}
+              onPageChange={logsPagination.setPage}
+            />
           </div>
         </SurfaceCard>
 
         <SurfaceCard title="Anomaly Detection Alerts">
           <div className="space-y-3">
-            {anomalies.map((alert) => (
+            {anomaliesPagination.paginatedItems.map((alert) => (
               <div key={alert.title} className="rounded-lg border border-gray-200 p-4">
                 <div className="flex items-center justify-between gap-2">
                   <p className="font-semibold text-gray-900">{alert.title}</p>
@@ -110,6 +121,13 @@ export function SecurityAuditPage() {
                 <p className="mt-2 text-sm text-gray-600">{alert.description}</p>
               </div>
             ))}
+            <ListPagination
+              page={anomaliesPagination.page}
+              totalPages={anomaliesPagination.totalPages}
+              totalItems={anomaliesPagination.totalItems}
+              pageSize={anomaliesPagination.pageSize}
+              onPageChange={anomaliesPagination.setPage}
+            />
           </div>
           <button onClick={() => setInfo("Security incident review queue opened.")} className="mt-4 w-full rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white">
             Open Security Incident Review

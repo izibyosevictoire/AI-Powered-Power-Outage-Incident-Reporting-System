@@ -5,14 +5,11 @@ import { NAV_ITEMS } from "../data/mockData";
 import { useAuth } from "../hooks/useAuth";
 import type { UserRole } from "../types/app";
 import { AccessControlPage } from "../pages/AccessControlPage";
-import { AIClassificationPage } from "../pages/AIClassificationPage";
 import { AnalyticsPage } from "../pages/AnalyticsPage";
-import { CommunicationsPage } from "../pages/CommunicationsPage";
 import { DashboardPage } from "../pages/DashboardPage";
 import { ForgotPasswordPage } from "../pages/ForgotPasswordPage";
 import { IncidentDetailPage } from "../pages/IncidentDetailPage";
 import { IncidentListPage } from "../pages/IncidentListPage";
-import { IncidentMonitoringPage } from "../pages/IncidentMonitoringPage";
 import { KnowledgeBasePage } from "../pages/KnowledgeBasePage";
 import { LandingPage } from "../pages/LandingPage";
 import { LoginPage } from "../pages/LoginPage";
@@ -23,7 +20,6 @@ import { RegisterPage } from "../pages/RegisterPage";
 import { ReportIncidentPage } from "../pages/ReportIncidentPage";
 import { ReportsPage } from "../pages/ReportsPage";
 import { ResourcesPage } from "../pages/ResourcesPage";
-import { RootCauseAnalysisPage } from "../pages/RootCauseAnalysisPage";
 import { SecurityAuditPage } from "../pages/SecurityAuditPage";
 import { SettingsPage } from "../pages/SettingsPage";
 import { UserManagementPage } from "../pages/UserManagementPage";
@@ -33,14 +29,10 @@ const PROTECTED_PATHS = [
   "/report",
   "/incidents",
   "/map",
-  "/classification",
-  "/monitoring",
   "/reports",
   "/analytics",
   "/predictive",
-  "/rca",
   "/resources",
-  "/communications",
   "/knowledge",
   "/users",
   "/access-control",
@@ -58,6 +50,10 @@ function RequireAuth() {
   const location = useLocation();
 
   if (!isAuthenticated || !user) {
+    return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  }
+
+  if (user.mustChangePassword) {
     return <Navigate to="/login" replace state={{ from: location.pathname }} />;
   }
 
@@ -117,14 +113,14 @@ export const router = createBrowserRouter([
       { path: "/incidents", Component: IncidentListPage },
       { path: "/incidents/:id", Component: IncidentDetailPage },
       { path: "/map", Component: OutageMapPage },
-      { path: "/classification", Component: AIClassificationPage },
-      { path: "/monitoring", Component: IncidentMonitoringPage },
+      { path: "/classification", element: <Navigate to="/incidents" replace /> },
+      { path: "/monitoring", element: <Navigate to="/reports" replace /> },
       { path: "/reports", Component: ReportsPage },
       { path: "/analytics", Component: AnalyticsPage },
       { path: "/predictive", Component: PredictiveAnalyticsPage },
-      { path: "/rca", Component: RootCauseAnalysisPage },
+      { path: "/rca", element: <Navigate to="/incidents" replace /> },
       { path: "/resources", Component: ResourcesPage },
-      { path: "/communications", Component: CommunicationsPage },
+      { path: "/communications", element: <Navigate to="/dashboard" replace /> },
       { path: "/knowledge", Component: KnowledgeBasePage },
       { path: "/users", Component: UserManagementPage },
       { path: "/access-control", Component: AccessControlPage },

@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
+import { ListPagination } from "../components/common/ListPagination";
 import { PageHeader } from "../components/common/PageHeader";
 import { SurfaceCard } from "../components/common/SurfaceCard";
+import { usePagination } from "../hooks/usePagination";
 import { getRcaApi, type RcaDetailPayload, type RcaIncidentItem, type RcaTrendItem } from "../lib/operationsApi";
 
 export function RootCauseAnalysisPage() {
@@ -53,6 +55,9 @@ export function RootCauseAnalysisPage() {
     };
   }, [selectedIncident]);
 
+  const incidentsPagination = usePagination(incidents, 8);
+  const trendsPagination = usePagination(trends, 6);
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -66,7 +71,7 @@ export function RootCauseAnalysisPage() {
       <div className="grid gap-6 xl:grid-cols-[1fr_2fr]">
         <SurfaceCard title="Incident Selection">
           <div className="space-y-2">
-            {incidents.map((incident) => (
+            {incidentsPagination.paginatedItems.map((incident) => (
               <button
                 key={incident.id}
                 type="button"
@@ -82,6 +87,13 @@ export function RootCauseAnalysisPage() {
                 </p>
               </button>
             ))}
+            <ListPagination
+              page={incidentsPagination.page}
+              totalPages={incidentsPagination.totalPages}
+              totalItems={incidentsPagination.totalItems}
+              pageSize={incidentsPagination.pageSize}
+              onPageChange={incidentsPagination.setPage}
+            />
             {!loading && incidents.length === 0 ? (
               <p className="text-sm text-gray-500">No incidents available for analysis yet.</p>
             ) : null}
@@ -134,13 +146,22 @@ export function RootCauseAnalysisPage() {
 
       <SurfaceCard title="Root Cause Trend Snapshot">
         <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-          {trends.map((item) => (
+          {trendsPagination.paginatedItems.map((item) => (
             <div key={item.cause} className="rounded-lg border border-gray-200 p-4">
               <p className="text-sm font-medium text-gray-900">{item.cause}</p>
               <p className="mt-2 text-2xl font-bold text-gray-900">{item.count}</p>
               <p className="text-xs text-gray-500">Incidents this period</p>
             </div>
           ))}
+          <div className="md:col-span-2 lg:col-span-3">
+            <ListPagination
+              page={trendsPagination.page}
+              totalPages={trendsPagination.totalPages}
+              totalItems={trendsPagination.totalItems}
+              pageSize={trendsPagination.pageSize}
+              onPageChange={trendsPagination.setPage}
+            />
+          </div>
           {!loading && trends.length === 0 ? <p className="text-sm text-gray-500">Trend data will appear once incidents are recorded.</p> : null}
         </div>
       </SurfaceCard>

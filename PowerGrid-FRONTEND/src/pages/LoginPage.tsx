@@ -14,6 +14,7 @@ import {
   authTitleClass,
 } from "../components/auth/authUi";
 import { BrandLogo } from "../components/brand/BrandLogo";
+import { FirstLoginDialog } from "../components/auth/FirstLoginDialog";
 import { PasswordField } from "../components/common/PasswordField";
 import { useAuth } from "../hooks/useAuth";
 
@@ -32,7 +33,7 @@ function clearLoginFields(
 export function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { login, isAuthenticated } = useAuth();
+  const { login, establishSession, isAuthenticated } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -40,11 +41,23 @@ export function LoginPage() {
   const [forgotOpen, setForgotOpen] = useState(
     Boolean((location.state as { openForgot?: boolean } | null)?.openForgot),
   );
+  const [firstLoginOpen, setFirstLoginOpen] = useState(false);
+  const [firstLoginCredentials, setFirstLoginCredentials] = useState<{ email: string; currentPassword: string } | null>(
+    null,
+  );
   const redirectTo = (location.state as { from?: string } | null)?.from ?? "/dashboard";
+
+  const clearFirstLoginFlow = useCallback(() => {
+    setFirstLoginOpen(false);
+    setFirstLoginCredentials(null);
+  }, []);
 
   const resetForm = useCallback(() => {
     clearLoginFields(setEmail, setPassword, setError);
-  }, []);
+    clearFirstLoginFlow();
+  }, [clearFirstLoginFlow]);
+
+  const isFirstLoginActive = firstLoginOpen || Boolean(firstLoginCredentials);
 
   useEffect(() => {
     if (isAuthenticated) navigate(redirectTo, { replace: true });
@@ -52,8 +65,9 @@ export function LoginPage() {
 
   useEffect(() => {
     if (location.pathname !== "/login") return;
-    resetForm();
-  }, [location.pathname, location.key, resetForm]);
+    if (isFirstLoginActive) return;
+    clearLoginFields(setEmail, setPassword, setError);
+  }, [location.pathname, location.key, isFirstLoginActive]);
 
   useEffect(() => {
     const state = location.state as { openForgot?: boolean; from?: string } | null;
@@ -63,10 +77,13 @@ export function LoginPage() {
   }, [location.state, navigate]);
 
   useEffect(() => {
+    if (isFirstLoginActive) return;
     if (!email && !password && !error) return;
-    const timer = window.setTimeout(resetForm, FORM_CLEAR_MS);
+    const timer = window.setTimeout(() => {
+      clearLoginFields(setEmail, setPassword, setError);
+    }, FORM_CLEAR_MS);
     return () => window.clearTimeout(timer);
-  }, [email, password, error, resetForm]);
+  }, [email, password, error, isFirstLoginActive]);
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-slate-100 p-4 text-[13px]">
@@ -95,6 +112,13 @@ export function LoginPage() {
                   const result = await login(email, password);
                   if (!result.ok) {
                     setError(result.message ?? "Invalid email or password.");
+                    setPassword("");
+                    setIsSubmitting(false);
+                    return;
+                  }
+                  if (result.mustChangePassword) {
+                    setFirstLoginCredentials({ email: email.trim(), currentPassword: password });
+                    setFirstLoginOpen(true);
                     setPassword("");
                     setIsSubmitting(false);
                     return;
@@ -167,6 +191,24 @@ export function LoginPage() {
       </div>
 
       <ForgotPasswordDialog open={forgotOpen} onOpenChange={setForgotOpen} defaultEmail={email} />
+
+      {firstLoginCredentials ? (
+        <FirstLoginDialog
+          open={firstLoginOpen}
+          onOpenChange={(open) => {
+            setFirstLoginOpen(open);
+            if (!open) clearFirstLoginFlow();
+          }}
+          email={firstLoginCredentials.email}
+          currentPassword={firstLoginCredentials.currentPassword}
+          onSuccess={(user) => {
+            establishSession(user);
+            clearLoginFields(setEmail, setPassword, setError);
+            clearFirstLoginFlow();
+            navigate(redirectTo, { replace: true });
+          }}
+        />
+      ) : null}
     </div>
   );
 }

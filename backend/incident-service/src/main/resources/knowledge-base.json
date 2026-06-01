@@ -1,0 +1,315 @@
+{
+  "intro": "Use these guides like first aid for power problems—check the safe steps below before you report an incident or call for help.",
+  "categories": [
+    "All guides",
+    "Outage first aid",
+    "Safety",
+    "Your home",
+    "Report & track",
+    "Appliances & power quality"
+  ],
+  "articles": [
+    {
+      "id": "kb-first-steps",
+      "title": "First 5 minutes when the power goes out",
+      "category": "Outage first aid",
+      "summary": "Stay calm, check scope, protect people and appliances, then report if needed.",
+      "readMinutes": 4,
+      "tags": ["outage", "safety", "start-here"],
+      "sections": [
+        {
+          "heading": "1. Stay safe",
+          "body": "Use a torch or phone light—do not use candles near fuel or curtains if you can avoid it. If you smell burning or hear buzzing from a panel, stay away and move others clear."
+        },
+        {
+          "heading": "2. Check scope",
+          "body": "Look at your main breaker: if it tripped, one circuit may be at fault. Check whether neighbours and street lights are off. If the area is dark, it is likely a network outage, not only your house."
+        },
+        {
+          "heading": "3. Protect equipment",
+          "body": "Unplug sensitive devices (fridges can stay plugged if outage is brief). Turn off irons, cookers, and heaters so they do not restart unattended when power returns."
+        },
+        {
+          "heading": "4. Note the time",
+          "body": "Write down when power was lost. You will need this when reporting and for food or medicine decisions."
+        },
+        {
+          "heading": "5. Report if needed",
+          "body": "If the outage is not explained by your breaker, or the area is affected, report through PowerGrid with your location (address or GPS pin) and a photo if possible."
+        }
+      ]
+    },
+    {
+      "id": "kb-breaker-vs-area",
+      "title": "Is it just my home or the whole area?",
+      "category": "Outage first aid",
+      "summary": "A quick checklist so you do not wait for a crew when the problem is inside your home.",
+      "readMinutes": 3,
+      "tags": ["breaker", "diagnosis"],
+      "sections": [
+        {
+          "heading": "Only your home",
+          "body": "Main switch tripped, one room dark, or recent wiring work. Reset the main breaker once—if it trips again immediately, stop and call a licensed electrician. Do not force the breaker."
+        },
+        {
+          "heading": "Street or neighbourhood",
+          "body": "Other homes dark, traffic lights out, or utility activity nearby. This is a supply outage—report via the app; do not open the meter box or pole equipment."
+        },
+        {
+          "heading": "Partial power (some lights dim)",
+          "body": "May be a damaged neutral or voltage problem. Unplug motor loads and report as voltage fluctuation—continued use can damage fridges and pumps."
+        }
+      ]
+    },
+    {
+      "id": "kb-safety-dos-donts",
+      "title": "Electrical safety during an outage",
+      "category": "Safety",
+      "summary": "What to do and what never to do while waiting for restoration.",
+      "readMinutes": 5,
+      "tags": ["safety", "emergency"],
+      "sections": [
+        {
+          "heading": "Do",
+          "body": "Keep clear of fallen lines. Report downed conductors immediately. Use battery lights. Keep one path lit for stairs. Tell vulnerable household members the plan."
+        },
+        {
+          "heading": "Do not",
+          "body": "Do not touch lines or trees on lines. Do not connect a generator to house wiring without a proper transfer switch. Do not wade near flooded equipment. Do not open sealed utility boxes."
+        },
+        {
+          "heading": "If someone is shocked",
+          "body": "Do not touch the person if they are still in contact with electricity. Cut power if safe, call emergency medical services, and report the incident to PowerGrid."
+        },
+        {
+          "heading": "Downed power lines",
+          "body": "Treat every fallen wire as live. Stay at least 10 metres away. Warn others. Report location with GPS pin in the app if you can do so safely."
+        }
+      ]
+    },
+    {
+      "id": "kb-food-medicine",
+      "title": "Food, medicine, and health equipment",
+      "category": "Your home",
+      "summary": "Reduce spoilage and keep critical devices running during a longer outage.",
+      "readMinutes": 4,
+      "tags": ["health", "fridge"],
+      "sections": [
+        {
+          "heading": "Refrigeration",
+          "body": "Keep fridge and freezer closed. A full freezer can keep food safe longer. If outage may exceed 4 hours, use ice packs or share cold storage with a neighbour who has power."
+        },
+        {
+          "heading": "Medicine",
+          "body": "Some medicines need cooling—check labels. Move them to a powered location if available. Note batch numbers if spoilage is possible."
+        },
+        {
+          "heading": "Medical devices",
+          "body": "For oxygen, dialysis, or powered monitors, use backup batteries if supplied. Report priority needs when filing an incident so operators can see affected-customer context."
+        },
+        {
+          "heading": "Water pumps",
+          "body": "If your water depends on an electric pump, store water early during storm season or known maintenance windows."
+        }
+      ]
+    },
+    {
+      "id": "kb-report-outage",
+      "title": "How to report an outage in PowerGrid",
+      "category": "Report & track",
+      "summary": "What to prepare so your report is handled faster.",
+      "readMinutes": 3,
+      "tags": ["report", "app"],
+      "sections": [
+        {
+          "heading": "Before you submit",
+          "body": "Confirm it is not only your breaker. Have your phone charged. Know your district or use GPS pin on the map. Take a photo of damage only if safe."
+        },
+        {
+          "heading": "In the report form",
+          "body": "Choose the closest incident type. Describe what you see (no power, sparks, line down, dim lights). Add when it started. Attach at least one image or short video if required."
+        },
+        {
+          "heading": "Location options",
+          "body": "Use Rwanda address fields for your village structure, or share GPS pin if you are at the exact pole or damage site."
+        },
+        {
+          "heading": "After you submit",
+          "body": "Save your reference number. Track status under My Reports or Incidents. Enable notification settings for status updates."
+        }
+      ]
+    },
+    {
+      "id": "kb-track-incident",
+      "title": "Track your report and know what status means",
+      "category": "Report & track",
+      "summary": "Understand each stage from Reported to Resolved.",
+      "readMinutes": 3,
+      "tags": ["status", "tracking"],
+      "sections": [
+        {
+          "heading": "Reported",
+          "body": "Your report is logged. Operators may verify details or merge duplicate reports for the same area."
+        },
+        {
+          "heading": "Verified / Assigned",
+          "body": "The issue is confirmed and a team may be assigned. Restoration time depends on cause and access."
+        },
+        {
+          "heading": "In progress",
+          "body": "Crew is working on the fault. Stay clear of work areas. You may receive email updates if enabled in Settings."
+        },
+        {
+          "heading": "Resolved / Closed",
+          "body": "Power should be restored. If not, report again with the same reference and note that restoration failed."
+        }
+      ]
+    },
+    {
+      "id": "kb-voltage-fluctuation",
+      "title": "Dim lights, flickering, or voltage fluctuations",
+      "category": "Appliances & power quality",
+      "summary": "Protect appliances when supply is unstable.",
+      "readMinutes": 4,
+      "tags": ["voltage", "appliances"],
+      "sections": [
+        {
+          "heading": "Signs",
+          "body": "Lights dim when fridges or pumps start, frequent flicker, bulbs burning out quickly, or equipment restarting alone."
+        },
+        {
+          "heading": "Immediate steps",
+          "body": "Unplug sensitive electronics. Avoid starting large motors all at once. Report as voltage fluctuation with time of day and affected rooms."
+        },
+        {
+          "heading": "Longer term",
+          "body": "Consider surge protectors for computers and TVs. Large installations may need technical assessment—note this in your report description."
+        }
+      ]
+    },
+    {
+      "id": "kb-generator-safety",
+      "title": "Using a generator safely",
+      "category": "Safety",
+      "summary": "Backup power can help—but improper use kills.",
+      "readMinutes": 4,
+      "tags": ["generator", "safety"],
+      "sections": [
+        {
+          "heading": "Placement",
+          "body": "Run outdoors only, exhaust away from windows and doors. Never indoors, garage, or balcony with poor airflow—carbon monoxide is odourless."
+        },
+        {
+          "heading": "Connection",
+          "body": "Plug appliances directly into the generator, or use an approved transfer switch installed by a qualified electrician. Never back-feed the house from a wall socket."
+        },
+        {
+          "heading": "Fuel and loads",
+          "body": "Let the unit cool before refuelling. Do not overload—check rated watts. Prioritise fridge, lights, and phone charging."
+        }
+      ]
+    },
+    {
+      "id": "kb-storm-prep",
+      "title": "Prepare before storms or planned maintenance",
+      "category": "Outage first aid",
+      "summary": "Reduce impact when outages are likely.",
+      "readMinutes": 3,
+      "tags": ["storm", "preparation"],
+      "sections": [
+        {
+          "heading": "Kit",
+          "body": "Torch, batteries, power bank, cash, water, non-perishable food, basic first-aid, and important phone numbers written on paper."
+        },
+        {
+          "heading": "Home",
+          "body": "Charge devices. Fill water containers if pump-dependent. Know how to turn off the main breaker. Trim branches away from service lines where legally allowed."
+        },
+        {
+          "heading": "Stay informed",
+          "body": "Check for maintenance announcements. Report new damage as soon as it is safe after a storm."
+        }
+      ]
+    },
+    {
+      "id": "kb-when-to-call",
+      "title": "When self-help is not enough—report immediately",
+      "category": "Report & track",
+      "summary": "Situations that should not wait.",
+      "readMinutes": 2,
+      "tags": ["emergency", "report"],
+      "sections": [
+        {
+          "heading": "Report right away if",
+          "body": "Lines are down or arcing. Fire or smoke from equipment. Injury from electricity. Power needed for critical medical equipment and no backup. Area-wide outage longer than utility estimates."
+        },
+        {
+          "heading": "Include in your report",
+          "body": "Exact location (GPS if possible), what you see, when it started, number of households affected if known, and photos from a safe distance."
+        }
+      ]
+    }
+  ],
+  "faqs": [
+    {
+      "id": "faq-duration",
+      "q": "How long do power outages usually last?",
+      "a": "Simple faults may be restored in 1–4 hours. Storm damage, underground cable faults, or work in difficult terrain can take longer. Your incident status in the app shows progress—times are estimates, not guarantees.",
+      "category": "Outage first aid"
+    },
+    {
+      "id": "faq-notify",
+      "q": "Will I be notified when power comes back?",
+      "a": "Turn on status notifications in Settings. Email updates are sent when your incident moves to key stages. SMS for critical alerts depends on your preferences and registered phone number.",
+      "category": "Report & track"
+    },
+    {
+      "id": "faq-track",
+      "q": "Can I track my incident online?",
+      "a": "Yes. Open Incidents or My Reports, select your reference number, and view status, timeline, and messages. Use the map link if you reported with a GPS pin.",
+      "category": "Report & track"
+    },
+    {
+      "id": "faq-photo",
+      "q": "Why do I need to attach a photo or video?",
+      "a": "Images help crews see damage type (line down, transformer, tree contact) before arrival and reduce duplicate reports. Only attach from a safe distance—never near live lines.",
+      "category": "Report & track"
+    },
+    {
+      "id": "faq-breaker",
+      "q": "Should I reset my breaker before reporting?",
+      "a": "You may reset once if you suspect an overload. If it trips again immediately, stop and report or call an electrician. Do not report a network outage if only your breaker was tripped and power is now on.",
+      "category": "Outage first aid"
+    },
+    {
+      "id": "faq-neighbours",
+      "q": "My neighbours have power but I do not",
+      "a": "This may be a service line or meter issue on your property. Check your breaker and meter area safely without opening sealed equipment. Report with clear note: neighbours energised, my premises off.",
+      "category": "Your home"
+    },
+    {
+      "id": "faq-voltage",
+      "q": "Is it safe to use appliances when lights are dim?",
+      "a": "No—low voltage can overheat motors and damage electronics. Unplug sensitive devices and report voltage fluctuation.",
+      "category": "Appliances & power quality"
+    },
+    {
+      "id": "faq-generator",
+      "q": "Can I run a generator during an outage?",
+      "a": "Yes, outdoors with proper ventilation and without connecting to house wiring unless a transfer switch was installed by a qualified electrician.",
+      "category": "Safety"
+    },
+    {
+      "id": "faq-anonymous",
+      "q": "Can I report anonymously?",
+      "a": "You may limit contact details in the form, but a valid report still needs location and description. Operators may not be able to follow up without contact information.",
+      "category": "Report & track"
+    },
+    {
+      "id": "faq-duplicate",
+      "q": "I already reported—should I report again?",
+      "a": "Use the same reference if status is open. Report again only if power returned and failed, situation worsened, or wrong location was used.",
+      "category": "Report & track"
+    }
+  ]
+}

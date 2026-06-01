@@ -57,6 +57,17 @@ public class AppUser {
     @Column
     private Boolean emailVerificationResent;
 
+    @Column
+    private Boolean mustChangePassword;
+
+    /** JSON blob: notification + system preference flags per user. */
+    @Column(columnDefinition = "TEXT")
+    private String settingsJson;
+
+    /** JSON array of recent settings audit events for this user. */
+    @Column(columnDefinition = "TEXT")
+    private String settingsAuditJson;
+
     @Column(nullable = false)
     private OffsetDateTime createdAt;
 
@@ -173,6 +184,30 @@ public class AppUser {
 
     public void setEmailVerificationResent(Boolean emailVerificationResent) {
         this.emailVerificationResent = emailVerificationResent;
+    }
+
+    public Boolean getMustChangePassword() {
+        return mustChangePassword;
+    }
+
+    public void setMustChangePassword(Boolean mustChangePassword) {
+        this.mustChangePassword = mustChangePassword;
+    }
+
+    public String getSettingsJson() {
+        return settingsJson;
+    }
+
+    public void setSettingsJson(String settingsJson) {
+        this.settingsJson = settingsJson;
+    }
+
+    public String getSettingsAuditJson() {
+        return settingsAuditJson;
+    }
+
+    public void setSettingsAuditJson(String settingsAuditJson) {
+        this.settingsAuditJson = settingsAuditJson;
     }
 
 }

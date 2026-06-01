@@ -1,4 +1,5 @@
 import type { User } from "../types/app";
+import { normalizeRole } from "./roles";
 
 export const AUTH_STORAGE_KEY = "powergrid-auth-user";
 export const LOGIN_FORM_RESET_KEY = "powergrid-login-form-reset";
@@ -9,12 +10,6 @@ export function bumpLoginFormResetKey() {
 
 export function readLoginFormResetKey() {
   return sessionStorage.getItem(LOGIN_FORM_RESET_KEY) ?? "";
-}
-
-function normalizeRole(role: string): User["role"] {
-  if (role === "manager") return "administrator";
-  if (role === "staff" || role === "supervisor" || role === "administrator") return role;
-  return "customer";
 }
 
 export function isValidStoredUser(value: unknown): value is User {
@@ -41,7 +36,7 @@ export function readStoredUser(): User | null {
       localStorage.removeItem(AUTH_STORAGE_KEY);
       return null;
     }
-    const normalized: User = { ...parsed, role: normalizeRole(parsed.role) };
+    const normalized: User = { ...parsed, role: normalizeRole(String(parsed.role)) };
     localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(normalized));
     return normalized;
   } catch {
@@ -51,7 +46,7 @@ export function readStoredUser(): User | null {
 }
 
 export function writeStoredUser(user: User) {
-  localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(user));
+  localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify({ ...user, role: normalizeRole(user.role) }));
 }
 
 export function clearStoredUser() {

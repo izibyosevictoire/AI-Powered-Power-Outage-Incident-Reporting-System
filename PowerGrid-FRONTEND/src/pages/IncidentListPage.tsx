@@ -6,6 +6,7 @@ import { SurfaceCard } from "../components/common/SurfaceCard";
 
 const PAGE_SIZE = 8;
 import { useAuth } from "../hooks/useAuth";
+import { usePagination } from "../hooks/usePagination";
 import { listIncidentsApi } from "../lib/incidentApi";
 import type { Incident } from "../types/app";
 
@@ -66,7 +67,7 @@ export function IncidentListPage() {
   }, []);
 
   useEffect(() => {
-    if (!user || user.role !== "staff") return;
+    if (!user || user.role !== "technician") return;
     const poller = window.setInterval(() => {
       loadIncidents(true);
     }, 15000);
@@ -87,7 +88,7 @@ export function IncidentListPage() {
     const base =
       user.role === "customer"
         ? incidents.filter((item) => item.reporterEmail === user.email)
-        : user.role === "staff"
+        : user.role === "technician"
           ? incidents.filter((item) => item.assignedTo === user.name || item.assignedTo === "Unassigned")
           : incidents;
 
@@ -118,20 +119,8 @@ export function IncidentListPage() {
     if (page > totalPages) setPage(totalPages);
   }, [page, totalPages]);
 
-  const summaryCounts = useMemo(() => {
-    if (!user) return { total: 0, pending: 0, done: 0 };
-    const base =
-      user.role === "customer"
-        ? incidents.filter((item) => item.reporterEmail === user.email)
-        : user.role === "staff"
-          ? incidents.filter((item) => item.assignedTo === user.name || item.assignedTo === "Unassigned")
-          : incidents;
-    const done = base.filter((item) => item.status === "Resolved" || item.status === "Closed").length;
-    return { total: base.length, done, pending: base.length - done };
-  }, [incidents, user]);
-
   const technicianAlerts = useMemo(() => {
-    if (!user || user.role !== "staff") return [];
+    if (!user || user.role !== "technician") return [];
 
     const now = Date.now();
     const assigned = incidents.filter((item) => item.assignedTo === user.name);
@@ -172,9 +161,10 @@ export function IncidentListPage() {
       })
       .filter((item): item is { id: string; incidentId: string; tone: "red" | "amber"; message: string } => Boolean(item));
   }, [incidents, user]);
+  const technicianAlertsPagination = usePagination(technicianAlerts, 6);
 
   useEffect(() => {
-    if (!user || user.role !== "staff") return;
+    if (!user || user.role !== "technician") return;
 
     technicianAlerts.forEach((alert) => {
       if (notifiedAlertKeysRef.current.has(alert.id)) return;
@@ -213,7 +203,7 @@ export function IncidentListPage() {
         subtitle="Track reported incidents and monitor progress."
         actions={
           <div className="flex items-center gap-2">
-            {user?.role === "staff" ? (
+            {user?.role === "technician" ? (
               <button
                 onClick={enableNotificationPopups}
                 className="rounded-lg border border-gray-300 px-3 py-2 text-xs font-semibold text-gray-700"
@@ -260,11 +250,6 @@ export function IncidentListPage() {
             <option value="Medium">Medium</option>
             <option value="Low">Low</option>
           </select>
-        </div>
-        <div className="mt-3 flex flex-wrap gap-2 text-xs">
-          <span className="rounded-full bg-gray-100 px-2.5 py-1 text-gray-700">Total: {summaryCounts.total}</span>
-          <span className="rounded-full bg-amber-100 px-2.5 py-1 text-amber-700">Pending: {summaryCounts.pending}</span>
-          <span className="rounded-full bg-blue-100 px-2.5 py-1 text-blue-700">Done: {summaryCounts.done}</span>
         </div>
       </SurfaceCard>
 
@@ -322,13 +307,13 @@ export function IncidentListPage() {
         )}
       </SurfaceCard>
 
-      {user?.role === "staff" ? (
+      {user?.role === "technician" ? (
         <SurfaceCard title={`Technician Alerts (${technicianAlerts.length})`} subtitle="Assignment and deadline timer notifications">
           <p className="mb-2 text-xs text-gray-500">
             Auto-refresh every 15s{lastSync ? ` · Last synced ${lastSync.toLocaleTimeString()}` : ""}.
           </p>
           <div className="space-y-2">
-            {technicianAlerts.map((alert) => (
+            {technicianAlertsPagination.paginatedItems.map((alert) => (
               <div
                 key={alert.id}
                 className={`rounded-lg border p-3 text-sm ${
@@ -341,12 +326,19 @@ export function IncidentListPage() {
                 </Link>
               </div>
             ))}
+            <ListPagination
+              page={technicianAlertsPagination.page}
+              totalPages={technicianAlertsPagination.totalPages}
+              totalItems={technicianAlertsPagination.totalItems}
+              pageSize={technicianAlertsPagination.pageSize}
+              onPageChange={technicianAlertsPagination.setPage}
+            />
             {technicianAlerts.length === 0 ? <p className="text-sm text-gray-600">No active assignment or timer alerts.</p> : null}
           </div>
         </SurfaceCard>
       ) : null}
 
-      {user?.role === "staff" && popupAlerts.length > 0 ? (
+      {user?.role === "technician" && popupAlerts.length > 0 ? (
         <div className="fixed right-4 top-20 z-50 space-y-2">
           {popupAlerts.map((popup) => (
             <div

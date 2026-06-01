@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
+import { ListPagination } from "../components/common/ListPagination";
 import { PageHeader } from "../components/common/PageHeader";
 import { SurfaceCard } from "../components/common/SurfaceCard";
+import { usePagination } from "../hooks/usePagination";
 import { getAccessControlApi } from "../lib/adminApi";
 
 export function AccessControlPage() {
@@ -29,6 +31,8 @@ export function AccessControlPage() {
       mounted = false;
     };
   }, []);
+
+  const usersPagination = usePagination(users, 8);
 
   return (
     <div className="space-y-6">
@@ -109,7 +113,7 @@ export function AccessControlPage() {
 
       <SurfaceCard title="User Activity & Session Oversight">
         <div className="space-y-3">
-          {users.map((user) => (
+          {usersPagination.paginatedItems.map((user) => (
             <div key={user.name} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-gray-200 p-4">
               <div>
                 <p className="font-semibold text-gray-900">{user.name}</p>
@@ -128,6 +132,14 @@ export function AccessControlPage() {
               </div>
             </div>
           ))}
+          <ListPagination
+            page={usersPagination.page}
+            totalPages={usersPagination.totalPages}
+            totalItems={usersPagination.totalItems}
+            pageSize={usersPagination.pageSize}
+            onPageChange={usersPagination.setPage}
+            className="mt-4"
+          />
         </div>
       </SurfaceCard>
     </div>

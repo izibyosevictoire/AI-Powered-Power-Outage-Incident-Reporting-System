@@ -8,13 +8,61 @@ type ListPaginationProps = {
   pageSize: number;
   onPageChange: (page: number) => void;
   className?: string;
+  /** Tighter single-row layout for narrow panels (e.g. map sidebar). */
+  compact?: boolean;
 };
 
-export function ListPagination({ page, totalPages, totalItems, pageSize, onPageChange, className }: ListPaginationProps) {
+const navButtonClass =
+  "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-blue-100 bg-white text-[#005BAA] transition hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-40";
+
+export function ListPagination({
+  page,
+  totalPages,
+  totalItems,
+  pageSize,
+  onPageChange,
+  className,
+  compact = false,
+}: ListPaginationProps) {
   if (totalItems === 0) return null;
 
   const start = (page - 1) * pageSize + 1;
   const end = Math.min(page * pageSize, totalItems);
+
+  if (compact) {
+    return (
+      <div className={cn(className)}>
+        <div className="flex items-center justify-between gap-2">
+          <button
+            type="button"
+            disabled={page <= 1}
+            onClick={() => onPageChange(page - 1)}
+            className={navButtonClass}
+            aria-label="Previous page"
+          >
+            <ChevronLeft className="h-4 w-4" />
+          </button>
+          <div className="min-w-0 flex-1 text-center">
+            <p className="text-xs font-semibold tabular-nums leading-tight text-[#003F7D]">
+              Page {page} of {totalPages}
+            </p>
+            <p className="text-[11px] tabular-nums leading-tight text-gray-600">
+              {start}–{end} of {totalItems}
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={page >= totalPages}
+            onClick={() => onPageChange(page + 1)}
+            className={navButtonClass}
+            aria-label="Next page"
+          >
+            <ChevronRight className="h-4 w-4" />
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className={cn("flex flex-col items-center justify-between gap-3 border-t border-blue-100 pt-4 sm:flex-row", className)}>

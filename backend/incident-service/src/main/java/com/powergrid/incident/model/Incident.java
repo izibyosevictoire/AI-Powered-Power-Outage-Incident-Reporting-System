@@ -66,6 +66,10 @@ public class Incident {
     @Column(length = 180)
     private String reporterEmail;
 
+    private Double latitude;
+
+    private Double longitude;
+
     @ElementCollection
     @CollectionTable(name = "incident_attachments", joinColumns = @JoinColumn(name = "incident_id"))
     @Column(name = "attachment_url", length = 600)
@@ -187,6 +191,22 @@ public class Incident {
 
     public void setReporterEmail(String reporterEmail) {
         this.reporterEmail = reporterEmail;
+    }
+
+    public Double getLatitude() {
+        return latitude;
+    }
+
+    public void setLatitude(Double latitude) {
+        this.latitude = latitude;
+    }
+
+    public Double getLongitude() {
+        return longitude;
+    }
+
+    public void setLongitude(Double longitude) {
+        this.longitude = longitude;
     }
 
     public List<String> getAttachmentUrls() {

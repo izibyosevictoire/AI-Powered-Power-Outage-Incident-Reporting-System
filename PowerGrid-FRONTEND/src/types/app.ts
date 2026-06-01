@@ -1,8 +1,6 @@
-export type UserRole =
-  | "customer"
-  | "staff"
-  | "supervisor"
-  | "administrator";
+import type { UserRole } from "../lib/roles";
+
+export type { UserRole } from "../lib/roles";
 
 export interface User {
   id: string;
@@ -11,6 +9,7 @@ export interface User {
   role: UserRole;
   department?: string;
   phone?: string;
+  mustChangePassword?: boolean;
 }
 
 export interface NavItem {
@@ -31,6 +30,8 @@ export interface Incident {
   affectedCustomers: number;
   reportedBy: string;
   reporterEmail: string;
+  latitude?: number | null;
+  longitude?: number | null;
   attachmentUrls?: string[];
 }
 

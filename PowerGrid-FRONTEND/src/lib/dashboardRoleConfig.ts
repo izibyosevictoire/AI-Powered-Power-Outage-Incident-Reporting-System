@@ -26,7 +26,7 @@ const COPY: Record<UserRole, DashboardCopy> = {
     notificationsTitle: "Your updates",
     notificationsEmpty: "No updates on your reports right now.",
   },
-  staff: {
+  technician: {
     greeting: (name) => `Good day, ${name}`,
     subtitle: "Your assigned field work and incidents needing action.",
     incidentsTitle: "My work queue",
@@ -56,12 +56,25 @@ function isOpen(incident: Incident) {
   return incident.status !== "Resolved" && incident.status !== "Closed";
 }
 
-function isAssignedToUser(incident: Incident, user: User) {
-  const assignee = incident.assignedTo.toLowerCase();
-  if (assignee === "unassigned") return false;
-  const name = user.name.toLowerCase();
-  const first = name.split(" ")[0] ?? name;
-  return assignee.includes(name) || assignee.includes(first);
+export function isAssignedToUser(incident: Incident, user: User) {
+  const assignee = incident.assignedTo.toLowerCase().trim();
+  if (!assignee || assignee === "unassigned") return false;
+  const name = user.name.toLowerCase().trim();
+  const email = user.email.toLowerCase().trim();
+  const first = name.split(/\s+/)[0] ?? name;
+  if (assignee === name || assignee === email) return true;
+  return assignee.includes(name) || assignee.includes(first) || assignee.includes(email);
+}
+
+function incidentsInSupervisorScope(incidents: Incident[], user: User) {
+  const region = user.department?.trim();
+  if (!region) return incidents;
+  const needle = region.toLowerCase();
+  return incidents.filter(
+    (incident) =>
+      incident.district.toLowerCase().includes(needle) ||
+      incident.location.toLowerCase().includes(needle),
+  );
 }
 
 export function incidentsForRole(incidents: Incident[], user: User): Incident[] {
@@ -70,15 +83,54 @@ export function incidentsForRole(incidents: Incident[], user: User): Incident[] 
       (incident) => incident.reporterEmail.toLowerCase() === user.email.toLowerCase(),
     );
   }
-  if (user.role === "staff") {
+  if (user.role === "technician") {
     return incidents.filter(
       (incident) =>
         isAssignedToUser(incident, user) ||
-        incident.status === "Assigned" ||
-        (incident.status === "In Progress" && incident.assignedTo !== "Unassigned"),
+        (incident.assignedTo === "Unassigned" && isOpen(incident)),
     );
   }
+  if (user.role === "supervisor") {
+    return incidentsInSupervisorScope(incidents, user);
+  }
   return incidents;
+}
+
+export function summaryLineForRole(incidents: Incident[], user: User): string {
+  const scoped = incidentsForRole(incidents, user);
+  const open = scoped.filter(isOpen);
+  const mine = scoped.filter((i) => isAssignedToUser(i, user));
+
+  switch (user.role) {
+    case "customer": {
+      if (scoped.length === 0) return "You have no reported incidents yet — report an outage to get started.";
+      if (open.length === 0) return `All ${scoped.length} of your report(s) are resolved.`;
+      return `You have ${open.length} open report(s) and ${scoped.length - open.length} resolved.`;
+    }
+    case "technician": {
+      const assignedOpen = mine.filter(isOpen);
+      const pool = scoped.filter((i) => i.assignedTo === "Unassigned" && isOpen(i));
+      if (assignedOpen.length === 0 && pool.length === 0) return "No active assignments right now.";
+      const parts: string[] = [];
+      if (assignedOpen.length > 0) parts.push(`${assignedOpen.length} assigned to you`);
+      if (pool.length > 0) parts.push(`${pool.length} unassigned in your queue`);
+      return `${parts.join(" · ")}.`;
+    }
+    case "supervisor": {
+      const unassigned = open.filter((i) => i.assignedTo === "Unassigned");
+      const critical = open.filter((i) => i.priority === "Critical" || i.priority === "High");
+      const scope = user.department ? ` in ${user.department}` : "";
+      if (open.length === 0) return `No active incidents${scope}.`;
+      return `${open.length} active incident(s)${scope}${unassigned.length > 0 ? ` · ${unassigned.length} need dispatch` : ""}${critical.length > 0 ? ` · ${critical.length} high priority` : ""}.`;
+    }
+    default: {
+      const allOpen = incidents.filter(isOpen);
+      const unassigned = allOpen.filter((i) => i.assignedTo === "Unassigned");
+      const affected = allOpen.reduce((sum, i) => sum + (i.affectedCustomers ?? 0), 0);
+      if (incidents.length === 0) return "No incidents in the system yet.";
+      return `${allOpen.length} active across the network · ${unassigned.length} unassigned · ~${affected.toLocaleString()} customers affected.`;
+    }
+  }
 }
 
 export function statsForRole(incidents: Incident[], user: User): StatCardItem[] {
@@ -97,18 +149,36 @@ export function statsForRole(incidents: Incident[], user: User): StatCardItem[] 
         { title: "Resolved", value: String(resolved.length), hint: "Completed reports", tone: "green" },
         { title: "Total reported", value: String(scoped.length), hint: "All your incidents", tone: "purple" },
       ];
-    case "staff":
+    case "technician": {
+      const mineOpen = scoped.filter((i) => isAssignedToUser(i, user) && isOpen(i));
+      const mineResolved = scoped.filter((i) => isAssignedToUser(i, user) && !isOpen(i));
       return [
         {
           title: "Assigned to me",
-          value: String(scoped.filter((i) => isAssignedToUser(i, user) && isOpen(i)).length),
+          value: String(mineOpen.length),
           hint: "Active assignments",
           tone: "blue",
         },
-        { title: "In progress", value: String(inProgress.length), hint: "Currently working", tone: "orange" },
-        { title: "Awaiting action", value: String(scoped.filter((i) => i.status === "Assigned").length), hint: "Ready to start", tone: "red" },
-        { title: "Completed", value: String(resolved.length), hint: "Resolved incidents", tone: "green" },
+        {
+          title: "In progress",
+          value: String(mineOpen.filter((i) => i.status === "In Progress").length),
+          hint: "You are working on these",
+          tone: "orange",
+        },
+        {
+          title: "Unassigned pool",
+          value: String(unassigned.length),
+          hint: "Available to pick up",
+          tone: "red",
+        },
+        {
+          title: "My completed",
+          value: String(mineResolved.length),
+          hint: "Resolved by you",
+          tone: "green",
+        },
       ];
+    }
     case "supervisor":
       return [
         { title: "Active outages", value: String(open.length), hint: "Open incidents", tone: "red" },
@@ -116,13 +186,26 @@ export function statsForRole(incidents: Incident[], user: User): StatCardItem[] 
         { title: "High priority", value: String(highPriority.filter(isOpen).length), hint: "Urgent cases", tone: "red" },
         { title: "Resolved", value: String(resolved.length), hint: "Closed this cycle", tone: "green" },
       ];
-    default:
+    default: {
+      const allOpen = incidents.filter(isOpen);
+      const affected = allOpen.reduce((sum, i) => sum + (i.affectedCustomers ?? 0), 0);
       return [
         { title: "Total incidents", value: String(incidents.length), hint: "All records", tone: "blue" },
-        { title: "Active", value: String(incidents.filter(isOpen).length), hint: "Open incidents", tone: "red" },
-        { title: "High priority", value: String(incidents.filter((i) => (i.priority === "High" || i.priority === "Critical") && isOpen(i)).length), hint: "Needs attention", tone: "orange" },
-        { title: "Resolved", value: String(incidents.filter((i) => i.status === "Resolved" || i.status === "Closed").length), hint: "Completed", tone: "green" },
+        { title: "Active", value: String(allOpen.length), hint: "Open incidents", tone: "red" },
+        {
+          title: "Unassigned",
+          value: String(allOpen.filter((i) => i.assignedTo === "Unassigned").length),
+          hint: "Need a team",
+          tone: "orange",
+        },
+        {
+          title: "Customers affected",
+          value: affected > 0 ? affected.toLocaleString() : "0",
+          hint: "On active outages",
+          tone: "purple",
+        },
       ];
+    }
   }
 }
 
@@ -168,7 +251,7 @@ export function notificationsForRole(incidents: Incident[], user: User): Dashboa
     return items.slice(0, 6);
   }
 
-  if (user.role === "staff") {
+  if (user.role === "technician") {
     for (const incident of scoped.filter((i) => isAssignedToUser(i, user))) {
       if (incident.status === "Assigned") {
         items.push({
@@ -261,15 +344,22 @@ export function quickActionsForRole(role: UserRole) {
   const labels: Record<string, string> = {
     "/incidents": "View incidents",
     "/map": "Outage map",
-    "/classification": "AI classification",
-    "/monitoring": "Monitoring",
     "/resources": "Dispatch & resources",
-    "/communications": "Communications",
     "/knowledge": "Knowledge base",
     "/users": "User management",
     "/analytics": "Analytics",
-    "/reports": "Reports",
+    "/predictive": "Predictive",
+    "/reports": "Overall reports",
   };
+
+  if (role === "administrator") {
+    return [
+      { label: labels["/reports"], to: "/reports" },
+      { label: labels["/analytics"], to: "/analytics" },
+      { label: labels["/predictive"], to: "/predictive" },
+      { label: labels["/incidents"], to: "/incidents" },
+    ];
+  }
 
   return NAV_ITEMS.filter(
     (item) => item.path !== "/dashboard" && item.path !== "/settings" && item.roles.includes(role),

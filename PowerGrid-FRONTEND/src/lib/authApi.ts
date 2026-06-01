@@ -1,5 +1,6 @@
 import { apiRequest } from "./api";
 import type { User, UserRole } from "../types/app";
+import { fromApiRole, normalizeRole, toApiRole } from "./roles";
 
 type AuthApiResponse = {
   userId: string;
@@ -10,6 +11,7 @@ type AuthApiResponse = {
   department?: string | null;
   region?: string | null;
   emailVerified?: boolean | null;
+  mustChangePassword?: boolean | null;
 };
 
 export interface RegisterPayload {
@@ -22,28 +24,15 @@ export interface RegisterPayload {
   region?: string;
 }
 
-function toApiRole(role: UserRole) {
-  if (role === "administrator") return "ADMINISTRATOR";
-  if (role === "supervisor") return "SUPERVISOR";
-  if (role === "staff") return "STAFF";
-  return "CUSTOMER";
-}
-
-function toUserRole(role: AuthApiResponse["role"]): UserRole {
-  if (role === "ADMINISTRATOR") return "administrator";
-  if (role === "SUPERVISOR") return "supervisor";
-  if (role === "STAFF") return "staff";
-  return "customer";
-}
-
 function mapAuthUser(payload: AuthApiResponse): User {
   return {
     id: payload.userId,
     name: payload.fullName,
     email: payload.email,
-    role: toUserRole(payload.role),
+    role: fromApiRole(String(payload.role)),
     phone: payload.phone ?? undefined,
     department: payload.department ?? undefined,
+    mustChangePassword: Boolean(payload.mustChangePassword),
   };
 }
 
@@ -53,6 +42,28 @@ export async function loginApi(email: string, password: string): Promise<User> {
     body: JSON.stringify({ email, password }),
   });
   return mapAuthUser(response);
+}
+
+export async function completeFirstLoginPasswordApi(payload: {
+  email: string;
+  currentPassword: string;
+  newPassword: string;
+  confirmPassword: string;
+}) {
+  const response = await apiRequest<{
+    message: string;
+    email: string;
+    verificationRequired: string | boolean;
+  }>("/api/v1/auth/first-login/password", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+  return {
+    message: response.message,
+    email: response.email,
+    verificationRequired:
+      response.verificationRequired === true || response.verificationRequired === "true",
+  };
 }
 
 export async function registerApi(payload: RegisterPayload): Promise<User> {

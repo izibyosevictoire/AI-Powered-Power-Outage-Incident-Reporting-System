@@ -17,6 +17,7 @@ export class ApiError extends Error {
 interface StoredAuthUser {
   email?: string;
   role?: string;
+  name?: string;
 }
 
 function getRequesterHeaders() {
@@ -28,6 +29,7 @@ function getRequesterHeaders() {
     const headers: Record<string, string> = {};
     if (user.email) headers["X-User-Email"] = user.email;
     if (user.role) headers["X-User-Role"] = user.role;
+    if (user.name) headers["X-User-Name"] = user.name;
     return headers;
   } catch {
     return {};
@@ -47,6 +49,12 @@ export async function apiRequest<T>(path: string, init?: RequestInit): Promise<T
 
   if (!response.ok) {
     let message = `Request failed with status ${response.status}`;
+    if (response.status === 503 || response.status === 502) {
+      message =
+        "Backend is starting or auth-service is offline. Start service-registry, auth-service, then api-gateway (port 8080), wait ~30s, and try again.";
+    } else if (response.status === 504) {
+      message = "The server took too long to respond. Check that auth-service is running and try again.";
+    }
     try {
       const payload = (await response.json()) as ApiErrorPayload;
       if (payload.message) message = payload.message;

@@ -1,13 +1,19 @@
 package com.powergrid.auth.service;
 
+import com.powergrid.auth.dto.AdminCreateUserRequest;
+import com.powergrid.auth.dto.AdminUpdateUserRequest;
 import com.powergrid.auth.dto.AuthResponse;
 import com.powergrid.auth.dto.LoginRequest;
 import com.powergrid.auth.dto.RegisterRequest;
 import com.powergrid.auth.model.AppUser;
 import com.powergrid.auth.model.UserRole;
 import com.powergrid.auth.repository.AppUserRepository;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.mail.internet.InternetAddress;
 import jakarta.mail.internet.MimeMessage;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
@@ -23,33 +29,44 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.security.SecureRandom;
 import java.util.Random;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 @Service
 public class AuthService {
 
+    private static final Logger log = LoggerFactory.getLogger(AuthService.class);
+
     private final AppUserRepository userRepository;
     private final JavaMailSender mailSender;
     private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
-    private final Map<String, List<Map<String, String>>> settingsAuditByUser = new ConcurrentHashMap<>();
-    private final Map<String, UserSettings> settingsByUser = new ConcurrentHashMap<>();
+    private final ObjectMapper objectMapper = new ObjectMapper();
     private final Map<String, ResetPasswordChallenge> resetPasswordByEmail = new ConcurrentHashMap<>();
     private final boolean emailVerificationEnabled;
+    private final boolean devLogOnlyEmail;
+    private final String mailPassword;
     private final String fromEmailAddress;
     private final String fromDisplayName;
     private final Random random = new Random();
+    private final SecureRandom secureRandom = new SecureRandom();
+    private static final String TEMP_PASSWORD_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
 
     public AuthService(
             AppUserRepository userRepository,
             JavaMailSender mailSender,
             @Value("${app.auth.email-verification.enabled:true}") boolean emailVerificationEnabled,
+            @Value("${app.auth.email.dev-log-only:false}") boolean devLogOnlyEmail,
+            @Value("${spring.mail.password:}") String mailPassword,
             @Value("${app.auth.email-verification.from:}") String fromEmailAddress,
             @Value("${app.auth.email-verification.from-name:PowerGrid}") String fromDisplayName
     ) {
         this.userRepository = userRepository;
         this.mailSender = mailSender;
         this.emailVerificationEnabled = emailVerificationEnabled;
+        this.devLogOnlyEmail = devLogOnlyEmail;
+        this.mailPassword = mailPassword == null ? "" : mailPassword.trim();
         this.fromEmailAddress = fromEmailAddress == null ? "" : fromEmailAddress.trim();
         this.fromDisplayName = fromDisplayName == null ? "PowerGrid" : fromDisplayName.trim();
     }
@@ -64,7 +81,7 @@ public class AuthService {
         user.setFullName(request.getFullName().trim());
         user.setEmail(normalizedEmail);
         user.setPasswordHash(passwordEncoder.encode(request.getPassword()));
-        user.setRole(normalizeRole(request.getRole()));
+        user.setRole(UserRole.CUSTOMER);
         user.setPhone(trimOptional(request.getPhone()));
         user.setDepartment(trimOptional(request.getDepartment()));
         user.setRegion(trimOptional(request.getRegion()));
@@ -78,6 +95,7 @@ public class AuthService {
             user.setEmailVerificationCode(null);
             user.setEmailVerificationExpiresAt(null);
         }
+        user.setMustChangePassword(false);
 
         AppUser savedUser = userRepository.save(user);
         if (emailVerificationEnabled) {
@@ -92,7 +110,9 @@ public class AuthService {
         if (!passwordEncoder.matches(request.getPassword(), user.getPasswordHash())) {
             throw new IllegalArgumentException("Invalid email or password.");
         }
-        if (emailVerificationEnabled && Boolean.FALSE.equals(user.getEmailVerified())) {
+        if (emailVerificationEnabled
+                && Boolean.FALSE.equals(user.getEmailVerified())
+                && !Boolean.TRUE.equals(user.getMustChangePassword())) {
             throw new IllegalArgumentException("Please verify your email before logging in.");
         }
         return toAuthResponse(user);
@@ -191,21 +211,214 @@ public class AuthService {
         return Map.of("message", "Verification code resent once.");
     }
 
-    public List<Map<String, String>> listUsers() {
+    public Map<String, String> createUserByAdmin(String requesterEmail, AdminCreateUserRequest request) {
+        AppUser admin = requireAdministrator(requesterEmail);
+        String normalizedEmail = request.getEmail().trim().toLowerCase(Locale.ROOT);
+        if (userRepository.existsByEmailIgnoreCase(normalizedEmail)) {
+            throw new IllegalArgumentException("Email is already registered.");
+        }
+
+        String temporaryPassword = generateTemporaryPassword();
+
+        AppUser user = new AppUser();
+        user.setFullName(request.getFullName().trim());
+        user.setEmail(normalizedEmail);
+        user.setPasswordHash(passwordEncoder.encode(temporaryPassword));
+        user.setRole(normalizeAdminAssignableRole(request.getRole()));
+        user.setPhone(request.getPhone().trim());
+        user.setDepartment(null);
+        user.setRegion(null);
+        user.setEmailVerified(false);
+        user.setEmailVerificationCode(null);
+        user.setEmailVerificationExpiresAt(null);
+        user.setEmailVerificationResent(false);
+        user.setMustChangePassword(true);
+
+        AppUser savedUser = userRepository.save(user);
+        try {
+            sendWelcomeCredentialsEmail(savedUser, temporaryPassword);
+        } catch (RuntimeException mailError) {
+            userRepository.delete(savedUser);
+            throw mailError;
+        }
+        appendSettingsAudit(admin.getEmail(), "Created user account for " + savedUser.getEmail() + " (" + toDisplayRole(savedUser.getRole()) + ").");
+
+        Map<String, String> response = new LinkedHashMap<>();
+        String inviteMessage = devLogOnlyEmail
+                ? "User invited. DEV mode: temporary password was written to the auth-service terminal (not emailed). Share it with the user securely."
+                : "Invite sent. A temporary password was emailed to " + savedUser.getEmail() + ".";
+        response.put("message", inviteMessage);
+        response.put("email", savedUser.getEmail());
+        response.put("role", toDisplayRole(savedUser.getRole()));
+        return response;
+    }
+
+    public Map<String, String> completeFirstLoginPassword(Map<String, String> payload) {
+        String email = payload.getOrDefault("email", "").trim().toLowerCase(Locale.ROOT);
+        String currentPassword = payload.getOrDefault("currentPassword", "");
+        String newPassword = payload.getOrDefault("newPassword", "");
+        String confirmPassword = payload.getOrDefault("confirmPassword", "");
+        if (email.isBlank() || currentPassword.isBlank() || newPassword.isBlank() || confirmPassword.isBlank()) {
+            throw new IllegalArgumentException("Email, current password, and new password fields are required.");
+        }
+        if (newPassword.length() < 8) {
+            throw new IllegalArgumentException("New password must be at least 8 characters.");
+        }
+        if (!newPassword.equals(confirmPassword)) {
+            throw new IllegalArgumentException("New password confirmation does not match.");
+        }
+
+        AppUser user = userRepository.findByEmailIgnoreCase(email)
+                .orElseThrow(() -> new IllegalArgumentException("Account not found."));
+        if (!Boolean.TRUE.equals(user.getMustChangePassword())) {
+            throw new IllegalArgumentException("A password change is not required for this account.");
+        }
+        if (!passwordEncoder.matches(currentPassword, user.getPasswordHash())) {
+            throw new IllegalArgumentException("Current password is incorrect.");
+        }
+
+        user.setPasswordHash(passwordEncoder.encode(newPassword));
+        user.setMustChangePassword(false);
+        appendSettingsAudit(user.getEmail(), "Completed first-login password change.");
+
+        Map<String, String> response = new LinkedHashMap<>();
+        response.put("email", user.getEmail());
+
+        if (emailVerificationEnabled) {
+            issueEmailVerificationCode(user);
+            userRepository.save(user);
+            sendVerificationEmailRequired(user);
+            response.put("verificationRequired", "true");
+            response.put("message", "Password updated. Enter the 6-digit code sent to your email.");
+            return response;
+        }
+
+        user.setEmailVerified(true);
+        user.setEmailVerificationCode(null);
+        user.setEmailVerificationExpiresAt(null);
+        userRepository.save(user);
+        response.put("verificationRequired", "false");
+        response.put("message", "Password updated successfully.");
+        return response;
+    }
+
+    public List<Map<String, String>> listUsers(String requesterEmail) {
+        requireAdministrator(requesterEmail);
         return userRepository.findAll().stream()
                 .sorted(Comparator.comparing(AppUser::getCreatedAt).reversed())
-                .map(user -> {
-                    Map<String, String> row = new LinkedHashMap<>();
-                    row.put("id", user.getId().toString());
-                    row.put("name", user.getFullName());
-                    row.put("email", user.getEmail());
-                    row.put("role", toDisplayRole(user.getRole()));
-                    row.put("status", "Active");
-                    row.put("department", user.getDepartment() == null ? "N/A" : user.getDepartment());
-                    row.put("region", user.getRegion() == null ? "N/A" : user.getRegion());
-                    return row;
-                })
+                .map(this::toUserRow)
                 .toList();
+    }
+
+    public List<Map<String, String>> listMessagingContacts(String requesterEmail, String requesterRoleHeader) {
+        if (requesterEmail == null || requesterEmail.isBlank()) {
+            throw new SecurityException("Authentication required.");
+        }
+        UserRole requesterRole = resolveRequesterRole(requesterRoleHeader);
+        String self = requesterEmail.trim().toLowerCase(Locale.ROOT);
+        return userRepository.findAll().stream()
+                .filter(user -> !user.getEmail().equalsIgnoreCase(self))
+                .filter(user -> canMessage(requesterRole, user.getRole()))
+                .sorted(Comparator.comparing(AppUser::getFullName, String.CASE_INSENSITIVE_ORDER))
+                .map(this::toUserRow)
+                .toList();
+    }
+
+    public List<Map<String, String>> listFieldStaff(String requesterEmail, String requesterRoleHeader) {
+        ensureSupervisorOrAdministrator(requesterEmail, requesterRoleHeader);
+        return userRepository.findAll().stream()
+                .filter(user -> user.getRole() == UserRole.STAFF)
+                .sorted(Comparator.comparing(AppUser::getFullName, String.CASE_INSENSITIVE_ORDER))
+                .map(this::toUserRow)
+                .toList();
+    }
+
+    private void ensureSupervisorOrAdministrator(String requesterEmail, String requesterRoleHeader) {
+        UserRole resolved = resolveRequesterRole(requesterRoleHeader);
+        if (resolved == UserRole.SUPERVISOR || resolved == UserRole.ADMINISTRATOR) {
+            return;
+        }
+        AppUser requester = requireRequester(requesterEmail);
+        if (requester.getRole() != UserRole.SUPERVISOR && requester.getRole() != UserRole.ADMINISTRATOR) {
+            throw new SecurityException("Forbidden: field staff directory is restricted to supervisors and administrators.");
+        }
+    }
+
+    private UserRole resolveRequesterRole(String roleHeader) {
+        if (roleHeader == null || roleHeader.isBlank()) {
+            return UserRole.CUSTOMER;
+        }
+        return switch (roleHeader.trim().toLowerCase(Locale.ROOT)) {
+            case "technician", "staff" -> UserRole.STAFF;
+            case "supervisor" -> UserRole.SUPERVISOR;
+            case "administrator" -> UserRole.ADMINISTRATOR;
+            default -> UserRole.CUSTOMER;
+        };
+    }
+
+    private boolean canMessage(UserRole from, UserRole to) {
+        if (from == UserRole.CUSTOMER) {
+            return to == UserRole.STAFF || to == UserRole.SUPERVISOR || to == UserRole.ADMINISTRATOR;
+        }
+        return true;
+    }
+
+    public Map<String, String> updateUserByAdmin(String requesterEmail, UUID userId, AdminUpdateUserRequest request) {
+        AppUser admin = requireAdministrator(requesterEmail);
+        AppUser user = userRepository.findById(userId)
+                .orElseThrow(() -> new IllegalArgumentException("User not found."));
+
+        String normalizedEmail = request.getEmail().trim().toLowerCase(Locale.ROOT);
+        if (!user.getEmail().equalsIgnoreCase(normalizedEmail)
+                && userRepository.existsByEmailIgnoreCase(normalizedEmail)) {
+            throw new IllegalArgumentException("Email is already registered.");
+        }
+
+        user.setFullName(request.getFullName().trim());
+        user.setEmail(normalizedEmail);
+        user.setPhone(request.getPhone().trim());
+
+        if (user.getRole() == UserRole.ADMINISTRATOR) {
+            if (!toDisplayRole(UserRole.ADMINISTRATOR).equalsIgnoreCase(request.getRole().trim())) {
+                throw new IllegalArgumentException("Administrator role cannot be changed here.");
+            }
+        } else {
+            user.setRole(normalizeAdminAssignableRole(request.getRole()));
+        }
+
+        AppUser saved = userRepository.save(user);
+        appendSettingsAudit(admin.getEmail(), "Updated user " + saved.getEmail() + ".");
+        return toUserRow(saved);
+    }
+
+    public Map<String, String> deleteUserByAdmin(String requesterEmail, UUID userId) {
+        AppUser admin = requireAdministrator(requesterEmail);
+        AppUser user = userRepository.findById(userId)
+                .orElseThrow(() -> new IllegalArgumentException("User not found."));
+
+        if (admin.getId().equals(user.getId())) {
+            throw new IllegalArgumentException("You cannot delete your own account.");
+        }
+        if (user.getRole() == UserRole.ADMINISTRATOR) {
+            throw new IllegalArgumentException("Administrator accounts cannot be deleted from the app.");
+        }
+
+        userRepository.delete(user);
+        appendSettingsAudit(admin.getEmail(), "Deleted user account " + user.getEmail() + ".");
+        return Map.of("message", "User deleted successfully.");
+    }
+
+    private Map<String, String> toUserRow(AppUser user) {
+        Map<String, String> row = new LinkedHashMap<>();
+        row.put("id", user.getId().toString());
+        row.put("name", user.getFullName());
+        row.put("email", user.getEmail());
+        row.put("phone", user.getPhone() == null ? "" : user.getPhone());
+        row.put("role", toDisplayRole(user.getRole()));
+        row.put("status", "Active");
+        row.put("department", user.getDepartment() == null ? "N/A" : user.getDepartment());
+        row.put("region", user.getRegion() == null ? "N/A" : user.getRegion());
+        return row;
     }
 
     public Map<String, Object> accessControlData() {
@@ -234,12 +447,12 @@ public class AuthService {
         Map<String, Object> response = new LinkedHashMap<>();
         response.put("roles", roles);
         response.put("permissions", permissions);
-        response.put("users", listUsers());
+        response.put("users", listUsersForInternalUse());
         return response;
     }
 
     public Map<String, Object> securityAuditData() {
-        List<Map<String, String>> users = listUsers();
+        List<Map<String, String>> users = listUsersForInternalUse();
         String now = OffsetDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"));
 
         List<Map<String, String>> logs = List.of(
@@ -268,8 +481,9 @@ public class AuthService {
 
     public Map<String, Object> getSettings(String requesterEmail) {
         AppUser user = requireRequester(requesterEmail);
-        UserSettings settings = getOrCreateUserSettings(user.getEmail());
+        UserSettings settings = loadUserSettings(user);
         Map<String, Object> response = new LinkedHashMap<>();
+        response.put("role", user.getRole().name().toLowerCase(Locale.ROOT));
         response.put("profile", Map.of(
                 "fullName", user.getFullName(),
                 "email", user.getEmail(),
@@ -291,7 +505,7 @@ public class AuthService {
                 "predictiveAnalytics", settings.predictiveAnalytics,
                 "smartRecommendations", settings.smartRecommendations
         ));
-        response.put("audit", getSettingsAuditLog(requesterEmail));
+        response.put("audit", readSettingsAudit(user));
         return response;
     }
 
@@ -306,13 +520,13 @@ public class AuthService {
         user.setDepartment(trimOptional(payload.get("department")));
         user.setRegion(trimOptional(payload.get("region")));
         AppUser saved = userRepository.save(user);
-        appendSettingsAudit(saved.getEmail(), "Updated profile settings.");
+        appendSettingsAudit(saved, "Updated profile settings.");
         return getSettings(saved.getEmail());
     }
 
     public Map<String, Object> updateSettingsPreferences(String requesterEmail, Map<String, Object> payload) {
         AppUser user = requireRequester(requesterEmail);
-        UserSettings settings = getOrCreateUserSettings(user.getEmail());
+        UserSettings settings = loadUserSettings(user);
         settings.notifyAssignments = asBoolean(payload.get("notifyAssignments"), settings.notifyAssignments);
         settings.notifyStatusUpdates = asBoolean(payload.get("notifyStatusUpdates"), settings.notifyStatusUpdates);
         settings.notifyTeamMentions = asBoolean(payload.get("notifyTeamMentions"), settings.notifyTeamMentions);
@@ -323,7 +537,8 @@ public class AuthService {
         settings.aiClassification = asBoolean(payload.get("aiClassification"), settings.aiClassification);
         settings.predictiveAnalytics = asBoolean(payload.get("predictiveAnalytics"), settings.predictiveAnalytics);
         settings.smartRecommendations = asBoolean(payload.get("smartRecommendations"), settings.smartRecommendations);
-        appendSettingsAudit(user.getEmail(), "Updated notification and system preferences.");
+        persistUserSettings(user, settings);
+        appendSettingsAudit(user, "Updated notification and system preferences.");
         return getSettings(user.getEmail());
     }
 
@@ -343,17 +558,13 @@ public class AuthService {
         }
         user.setPasswordHash(passwordEncoder.encode(newPassword));
         userRepository.save(user);
-        appendSettingsAudit(user.getEmail(), "Updated account password.");
+        appendSettingsAudit(user, "Updated account password.");
         return Map.of("message", "Password updated successfully.");
     }
 
     public List<Map<String, String>> getSettingsAuditLog(String requesterEmail) {
         AppUser user = requireRequester(requesterEmail);
-        List<Map<String, String>> existing = settingsAuditByUser.get(user.getEmail().toLowerCase(Locale.ROOT));
-        if (existing == null || existing.isEmpty()) {
-            return List.of(auditEntry("AUD-SET-001", "Settings profile initialized"), auditEntry("AUD-SET-002", "Viewed settings dashboard"));
-        }
-        return existing;
+        return readSettingsAudit(user);
     }
 
     private String toDisplayRole(UserRole role) {
@@ -392,16 +603,32 @@ public class AuthService {
         return row;
     }
 
-    private UserRole normalizeRole(String role) {
-        if (role == null) {
-            return UserRole.CUSTOMER;
+    private List<Map<String, String>> listUsersForInternalUse() {
+        return userRepository.findAll().stream()
+                .sorted(Comparator.comparing(AppUser::getCreatedAt).reversed())
+                .map(this::toUserRow)
+                .toList();
+    }
+
+    private UserRole normalizeAdminAssignableRole(String role) {
+        if (role == null || role.isBlank()) {
+            throw new IllegalArgumentException("Role is required.");
         }
         return switch (role.trim().toUpperCase(Locale.ROOT)) {
             case "STAFF", "TECHNICIAN" -> UserRole.STAFF;
             case "SUPERVISOR" -> UserRole.SUPERVISOR;
-            case "ADMINISTRATOR", "ADMIN", "MANAGER" -> UserRole.ADMINISTRATOR;
-            default -> UserRole.CUSTOMER;
+            case "CUSTOMER" -> UserRole.CUSTOMER;
+            default -> throw new IllegalArgumentException(
+                    "Invalid role. Allowed roles: Customer, Technician, Supervisor.");
         };
+    }
+
+    private AppUser requireAdministrator(String requesterEmail) {
+        AppUser requester = requireRequester(requesterEmail);
+        if (requester.getRole() != UserRole.ADMINISTRATOR) {
+            throw new SecurityException("Only administrators can manage users.");
+        }
+        return requester;
     }
 
     private String trimOptional(String value) {
@@ -419,8 +646,99 @@ public class AuthService {
                 user.getPhone(),
                 user.getDepartment(),
                 user.getRegion(),
-                user.getEmailVerified()
+                user.getEmailVerified(),
+                Boolean.TRUE.equals(user.getMustChangePassword())
         );
+    }
+
+    private String generateTemporaryPassword() {
+        StringBuilder builder = new StringBuilder(12);
+        for (int i = 0; i < 12; i++) {
+            builder.append(TEMP_PASSWORD_ALPHABET.charAt(secureRandom.nextInt(TEMP_PASSWORD_ALPHABET.length())));
+        }
+        return builder.toString();
+    }
+
+    private void sendWelcomeCredentialsEmail(AppUser user, String temporaryPassword) {
+        sendTransactionalEmail(
+                user.getEmail(),
+                "Welcome to PowerGrid",
+                String.join("\n",
+                        "Hello " + user.getFullName() + ",",
+                        "",
+                        "Welcome to PowerGrid! Your account is ready.",
+                        "",
+                        "Sign in with:",
+                        "  Email: " + user.getEmail(),
+                        "  Temporary password: " + temporaryPassword,
+                        "",
+                        "On your first sign-in, choose a new password and verify your email with the code we send you.",
+                        "",
+                        "PowerGrid")
+        );
+    }
+
+    private void issueEmailVerificationCode(AppUser user) {
+        user.setEmailVerified(false);
+        user.setEmailVerificationCode(generateVerificationCode());
+        user.setEmailVerificationExpiresAt(OffsetDateTime.now().plusMinutes(15));
+        user.setEmailVerificationResent(false);
+    }
+
+    private void sendVerificationEmailRequired(AppUser user) {
+        if (!emailVerificationEnabled) {
+            return;
+        }
+        if (user.getEmailVerificationCode() == null) {
+            throw new IllegalStateException("Verification code is missing.");
+        }
+        sendTransactionalEmail(
+                user.getEmail(),
+                "PowerGrid Email Verification",
+                String.join("\n",
+                        "Hello " + user.getFullName() + ",",
+                        "",
+                        "Use this verification code to activate your account:",
+                        user.getEmailVerificationCode(),
+                        "",
+                        "The code expires in 15 minutes.",
+                        "",
+                        "PowerGrid")
+        );
+    }
+
+    private void sendTransactionalEmail(String to, String subject, String body) {
+        if (fromEmailAddress.isBlank()) {
+            throw new IllegalArgumentException(
+                    "Email is not configured. Copy auth-service application-local.yml.example to application-local.yml, then set spring.mail.username and spring.mail.password (Google App Password).");
+        }
+        if (devLogOnlyEmail) {
+            log.warn(
+                    "DEV email (not sent via SMTP) — to: {}, subject: {}\n{}",
+                    to,
+                    subject,
+                    body
+            );
+            return;
+        }
+        if (mailPassword.isBlank()) {
+            throw new IllegalArgumentException(
+                    "SMTP password is missing. Run backend/scripts/setup-smtp.ps1 or set spring.mail.password in auth-service application-local.yml (use a Google App Password, not your normal Gmail password).");
+        }
+        try {
+            MimeMessage message = mailSender.createMimeMessage();
+            MimeMessageHelper helper = new MimeMessageHelper(message, false, "UTF-8");
+            helper.setFrom(new InternetAddress(fromEmailAddress, fromDisplayName));
+            helper.setTo(to);
+            helper.setSubject(subject);
+            helper.setText(body, false);
+            mailSender.send(message);
+        } catch (Exception exception) {
+            throw new IllegalArgumentException(
+                    "Unable to send email. Use a Google App Password in application-local.yml, enable 2FA on Gmail, then restart auth-service.",
+                    exception
+            );
+        }
     }
 
     private AppUser requireRequester(String requesterEmail) {
@@ -438,11 +756,54 @@ public class AuthService {
         return fallback;
     }
 
-    private void appendSettingsAudit(String email, String action) {
-        String key = email.toLowerCase(Locale.ROOT);
-        List<Map<String, String>> current = new ArrayList<>(settingsAuditByUser.getOrDefault(key, List.of()));
+    private void appendSettingsAudit(AppUser user, String action) {
+        List<Map<String, String>> current = new ArrayList<>(readSettingsAudit(user));
         current.add(0, auditEntry("AUD-SET-" + String.format("%03d", current.size() + 1), action));
-        settingsAuditByUser.put(key, current.stream().limit(30).toList());
+        List<Map<String, String>> trimmed = current.stream().limit(30).toList();
+        try {
+            user.setSettingsAuditJson(objectMapper.writeValueAsString(trimmed));
+            userRepository.save(user);
+        } catch (Exception exception) {
+            throw new IllegalArgumentException("Unable to save settings audit log.");
+        }
+    }
+
+    private List<Map<String, String>> readSettingsAudit(AppUser user) {
+        String raw = user.getSettingsAuditJson();
+        if (raw == null || raw.isBlank()) {
+            return new ArrayList<>(List.of(
+                    auditEntry("AUD-SET-001", "Settings profile initialized"),
+                    auditEntry("AUD-SET-002", "Viewed settings dashboard")
+            ));
+        }
+        try {
+            List<Map<String, String>> parsed = objectMapper.readValue(raw, new TypeReference<>() {});
+            return parsed == null ? new ArrayList<>() : new ArrayList<>(parsed);
+        } catch (Exception exception) {
+            return new ArrayList<>(List.of(auditEntry("AUD-SET-001", "Settings profile initialized")));
+        }
+    }
+
+    private UserSettings loadUserSettings(AppUser user) {
+        String raw = user.getSettingsJson();
+        if (raw == null || raw.isBlank()) {
+            return new UserSettings();
+        }
+        try {
+            UserSettings parsed = objectMapper.readValue(raw, UserSettings.class);
+            return parsed == null ? new UserSettings() : parsed;
+        } catch (Exception exception) {
+            return new UserSettings();
+        }
+    }
+
+    private void persistUserSettings(AppUser user, UserSettings settings) {
+        try {
+            user.setSettingsJson(objectMapper.writeValueAsString(settings));
+            userRepository.save(user);
+        } catch (Exception exception) {
+            throw new IllegalArgumentException("Unable to save preferences.");
+        }
     }
 
     private Map<String, String> auditEntry(String id, String action) {
@@ -453,36 +814,17 @@ public class AuthService {
         return row;
     }
 
-    private UserSettings getOrCreateUserSettings(String email) {
-        return settingsByUser.computeIfAbsent(email.toLowerCase(Locale.ROOT), key -> new UserSettings());
-    }
-
     private String generateVerificationCode() {
         return String.format("%06d", random.nextInt(1_000_000));
     }
 
     private void sendVerificationEmail(AppUser user) {
         if (!emailVerificationEnabled) return;
-        if (fromEmailAddress.isBlank()) return;
         if (user.getEmailVerificationCode() == null) return;
         try {
-            MimeMessage message = mailSender.createMimeMessage();
-            MimeMessageHelper helper = new MimeMessageHelper(message, false, "UTF-8");
-            helper.setFrom(new InternetAddress(fromEmailAddress, fromDisplayName));
-            helper.setTo(user.getEmail());
-            helper.setSubject("PowerGrid Email Verification");
-            helper.setText(String.join("\n",
-                    "Hello " + user.getFullName() + ",",
-                    "",
-                    "Use this verification code to activate your account:",
-                    user.getEmailVerificationCode(),
-                    "",
-                    "The code expires in 15 minutes.",
-                    "",
-                    "PowerGrid"), false);
-            mailSender.send(message);
-        } catch (Exception ignored) {
-            // Keep registration flow available even if email transport is unavailable.
+            sendVerificationEmailRequired(user);
+        } catch (IllegalArgumentException exception) {
+            throw new IllegalArgumentException("Account created but verification email could not be sent. " + exception.getMessage());
         }
     }
 
@@ -511,17 +853,17 @@ public class AuthService {
         }
     }
 
-    private static class UserSettings {
-        private boolean notifyAssignments = true;
-        private boolean notifyStatusUpdates = true;
-        private boolean notifyTeamMentions = true;
-        private boolean notifyDailySummary = true;
-        private boolean notifyCriticalSms = true;
-        private boolean autoSaveDrafts = true;
-        private boolean offlineMode = false;
-        private boolean aiClassification = true;
-        private boolean predictiveAnalytics = true;
-        private boolean smartRecommendations = true;
+    public static class UserSettings {
+        public boolean notifyAssignments = true;
+        public boolean notifyStatusUpdates = true;
+        public boolean notifyTeamMentions = true;
+        public boolean notifyDailySummary = true;
+        public boolean notifyCriticalSms = false;
+        public boolean autoSaveDrafts = true;
+        public boolean offlineMode = false;
+        public boolean aiClassification = true;
+        public boolean predictiveAnalytics = true;
+        public boolean smartRecommendations = true;
     }
 
     private record ResetPasswordChallenge(String code, OffsetDateTime expiresAt) {

@@ -1,8 +1,14 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
+import { ListPagination } from "../components/common/ListPagination";
+import { MapPinLink } from "../components/map/MapPinLink";
+import { buildMapHref } from "../lib/rwandaMap";
 import { SurfaceCard } from "../components/common/SurfaceCard";
+import { usePagination } from "../hooks/usePagination";
 import { assignIncidentTeamApi, deleteIncidentAttachmentApi, getIncidentApi, updateIncidentStatusApi } from "../lib/incidentApi";
-import { getCommunicationsApi, sendCommunicationApi, type CommunicationItem } from "../lib/operationsApi";
+import { IncidentClassificationPanel } from "../components/incidents/IncidentClassificationPanel";
+import { IncidentRootCausePanel } from "../components/incidents/IncidentRootCausePanel";
+import { ChatWorkspace } from "../components/communications/ChatWorkspace";
 import { useAuth } from "../hooks/useAuth";
 import type { Incident } from "../types/app";
 
@@ -71,17 +77,32 @@ export function IncidentDetailPage() {
   const [actionError, setActionError] = useState("");
   const [deadlineNow, setDeadlineNow] = useState(Date.now());
   const [loading, setLoading] = useState(true);
-  const [tab, setTab] = useState<"timeline" | "communications" | "attachments" | "notes">("timeline");
-  const [communications, setCommunications] = useState<CommunicationItem[]>([]);
-  const [communicationsLoading, setCommunicationsLoading] = useState(false);
-  const [communicationDraft, setCommunicationDraft] = useState("");
-  const [recipientTarget, setRecipientTarget] = useState<"SUPERVISOR" | "CUSTOMER" | "BOTH">("CUSTOMER");
-  const [communicationError, setCommunicationError] = useState("");
-  const [communicationSuccess, setCommunicationSuccess] = useState("");
-  const [sendingCommunication, setSendingCommunication] = useState(false);
+  const [tab, setTab] = useState<
+    "timeline" | "communications" | "attachments" | "notes" | "classification" | "root-cause"
+  >("timeline");
   const [attachmentError, setAttachmentError] = useState("");
   const [deletingAttachment, setDeletingAttachment] = useState("");
   const [previewImageUrl, setPreviewImageUrl] = useState("");
+  const timelineEvents = useMemo(() => {
+    if (!incident) return [];
+    return [
+      { time: incident.reportedTime, status: "Reported", note: "Incident created by reporter and logged in the system." },
+      incident.assignedTo !== "Unassigned"
+        ? { time: incident.reportedTime, status: "Assigned", note: `Assigned to ${incident.assignedTo}.` }
+        : null,
+      incident.status === "In Progress" || incident.status === "Resolved" || incident.status === "Closed"
+        ? { time: incident.reportedTime, status: "In Progress", note: "Field response is underway." }
+        : null,
+      incident.status === "Resolved" || incident.status === "Closed"
+        ? { time: incident.reportedTime, status: "Resolved", note: "Service restoration completed." }
+        : null,
+      incident.status === "Closed"
+        ? { time: incident.reportedTime, status: "Closed", note: "Incident record closed after confirmation." }
+        : null,
+    ].filter(Boolean) as { time: string; status: string; note: string }[];
+  }, [incident]);
+  const timelinePagination = usePagination(timelineEvents, 6);
+  const attachmentsPagination = usePagination(incident?.attachmentUrls ?? [], 6);
 
   useEffect(() => {
     let mounted = true;
@@ -112,60 +133,38 @@ export function IncidentDetailPage() {
     return () => window.clearInterval(timer);
   }, []);
 
-  useEffect(() => {
-    let mounted = true;
-    (async () => {
-      if (!id) return;
-      try {
-        setCommunicationsLoading(true);
-        setCommunicationError("");
-        const response = await getCommunicationsApi();
-        if (!mounted) return;
-        let incidentMessages = response.history.filter((entry) => entry.incident === id);
-        if (user?.role === "customer") {
-          incidentMessages = incidentMessages.filter(
-            (entry) => entry.portalVisible && entry.incidentReporterEmail?.toLowerCase() === user.email.toLowerCase(),
-          );
-        }
-        setCommunications(incidentMessages);
-      } catch (error) {
-        if (mounted) setCommunicationError(error instanceof Error ? error.message : "Unable to load communications.");
-      } finally {
-        if (mounted) setCommunicationsLoading(false);
-      }
-    })();
-    return () => {
-      mounted = false;
-    };
-  }, [id, user?.email, user?.role]);
-
   if (loading) return <p className="text-sm text-gray-600">Loading incident details...</p>;
   if (loadError) return <p className="text-sm font-medium text-red-600">{loadError}</p>;
   if (!incident) return <p className="text-sm text-gray-600">Incident not found.</p>;
-  const isTechnician = user?.role === "staff";
+  const isTechnician = user?.role === "technician";
   const isCustomer = user?.role === "customer";
   const canUpdateStatus = !isCustomer;
   const canAssignTeam = user?.role === "supervisor" || user?.role === "administrator";
-  const canDeleteAttachments = user?.role === "staff" || user?.role === "supervisor" || user?.role === "administrator";
-  const activityTabs = (isCustomer ? ["timeline", "communications", "attachments"] : ["timeline", "communications", "attachments", "notes"]) as const;
+  const canDeleteAttachments = user?.role === "technician" || user?.role === "supervisor" || user?.role === "administrator";
+  const canViewAiAnalysis = user?.role === "technician" || user?.role === "supervisor" || user?.role === "administrator";
+  const activityTabs = (
+    isCustomer
+      ? ["timeline", "communications", "attachments"]
+      : canViewAiAnalysis
+        ? ["timeline", "communications", "attachments", "classification", "root-cause", "notes"]
+        : ["timeline", "communications", "attachments", "notes"]
+  ) as const;
+
+  function activityTabLabel(item: (typeof activityTabs)[number]) {
+    if (item === "classification") return "AI Classification";
+    if (item === "root-cause") return "Root Cause";
+    if (item === "communications") return "Messages";
+    if (item === "attachments") return "Attachments";
+    if (item === "notes") return "Notes";
+    return "Timeline";
+  }
 
   const deadlineInfo = buildDeadlineInfo(incident, deadlineNow);
-
-  const timeline = [
-    { time: incident.reportedTime, status: "Reported", note: "Incident created by reporter and logged in the system." },
-    incident.assignedTo !== "Unassigned"
-      ? { time: incident.reportedTime, status: "Assigned", note: `Assigned to ${incident.assignedTo}.` }
-      : null,
-    incident.status === "In Progress" || incident.status === "Resolved" || incident.status === "Closed"
-      ? { time: incident.reportedTime, status: "In Progress", note: "Field response is underway." }
-      : null,
-    incident.status === "Resolved" || incident.status === "Closed"
-      ? { time: incident.reportedTime, status: "Resolved", note: "Service restoration completed." }
-      : null,
-    incident.status === "Closed"
-      ? { time: incident.reportedTime, status: "Closed", note: "Incident record closed after confirmation." }
-      : null,
-  ].filter(Boolean) as { time: string; status: string; note: string }[];
+  const reporterEmail =
+    incident.reporterEmail && incident.reporterEmail.includes("@") && incident.reporterEmail !== "N/A"
+      ? incident.reporterEmail.toLowerCase()
+      : undefined;
+  const chatRecipientEmail = !isCustomer && reporterEmail && reporterEmail !== user?.email.toLowerCase() ? reporterEmail : undefined;
 
   return (
     <div className="space-y-6">
@@ -181,8 +180,8 @@ export function IncidentDetailPage() {
 
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">{incident.id}</h1>
-          <p className="text-base text-gray-700">{incident.type}</p>
+          <h1 className="text-lg font-bold text-gray-900">{incident.id}</h1>
+          <p className="text-sm text-gray-700">{incident.type}</p>
           {isCustomer ? (
             <span className={`mt-2 inline-flex rounded-md px-2.5 py-1 text-xs font-semibold ${statusPill(incident.status)}`}>
               {incident.status}
@@ -252,6 +251,15 @@ export function IncidentDetailPage() {
               <div>
                 <p className="text-xs uppercase tracking-wide text-gray-500">Location</p>
                 <p className="text-sm font-medium text-gray-900">{incident.location}</p>
+                {incident.latitude != null && incident.longitude != null ? (
+                  <div className="mt-1.5">
+                    <MapPinLink
+                      incidentId={incident.id}
+                      latitude={incident.latitude}
+                      longitude={incident.longitude}
+                    />
+                  </div>
+                ) : null}
               </div>
               <div>
                 <p className="text-xs uppercase tracking-wide text-gray-500">Reported Time</p>
@@ -300,30 +308,18 @@ export function IncidentDetailPage() {
             ) : null}
           </SurfaceCard>
 
-          <SurfaceCard title="AI Classification & Analysis">
-            <div className="space-y-3">
-              <p className="text-sm text-gray-700">Confidence: 87%</p>
-              <div className="h-2 overflow-hidden rounded-full bg-gray-200">
-                <div className="h-full w-[87%] bg-blue-500" />
-              </div>
-              <div className="rounded-lg bg-gray-50 p-4 text-sm text-gray-700">
-                Recommendation: dispatch transformer testing equipment and verify weather impact.
-              </div>
-            </div>
-          </SurfaceCard>
-
           <SurfaceCard
             title="Incident Activity"
             right={
-              <div className="flex gap-1 rounded-lg bg-gray-100 p-1">
+              <div className="flex max-w-full flex-wrap justify-end gap-1 rounded-lg bg-gray-100 p-1">
                 {activityTabs.map((item) => (
                   <button
                     key={item}
                     type="button"
                     onClick={() => setTab(item)}
-                    className={`rounded-md px-2.5 py-1.5 text-xs font-medium capitalize ${tab === item ? "bg-white text-gray-900 shadow-sm" : "text-gray-600"}`}
+                    className={`rounded-md px-2.5 py-1.5 text-xs font-medium ${tab === item ? "bg-white text-gray-900 shadow-sm" : "text-gray-600"}`}
                   >
-                    {item}
+                    {activityTabLabel(item)}
                   </button>
                 ))}
               </div>
@@ -331,103 +327,38 @@ export function IncidentDetailPage() {
           >
             {tab === "timeline" ? (
               <div className="space-y-3">
-                {timeline.map((event) => (
+                {timelinePagination.paginatedItems.map((event) => (
                   <div key={`${event.time}-${event.status}`} className="rounded-lg border border-gray-200 p-4">
                     <p className="text-xs text-gray-500">{event.time}</p>
                     <p className="text-sm font-semibold text-gray-900">{event.status}</p>
                     <p className="text-sm text-gray-600">{event.note}</p>
                   </div>
                 ))}
+                <ListPagination
+                  page={timelinePagination.page}
+                  totalPages={timelinePagination.totalPages}
+                  totalItems={timelinePagination.totalItems}
+                  pageSize={timelinePagination.pageSize}
+                  onPageChange={timelinePagination.setPage}
+                />
               </div>
             ) : tab === "communications" ? (
-              <div className="space-y-4">
-                {isTechnician ? (
-                  <div className="space-y-3 rounded-lg border border-gray-200 p-4">
-                    <div className="grid gap-3 md:grid-cols-2">
-                      <label className="space-y-1 text-xs text-gray-600">
-                        Delivery channel
-                        <input value="Email" disabled className="h-10 w-full rounded-lg border border-gray-300 bg-gray-50 px-3 text-sm text-gray-700" />
-                      </label>
-                      <label className="space-y-1 text-xs text-gray-600">
-                        Send to
-                        <select
-                          value={recipientTarget}
-                          onChange={(event) => setRecipientTarget(event.target.value as "SUPERVISOR" | "CUSTOMER" | "BOTH")}
-                          className="h-10 w-full rounded-lg border border-gray-300 px-3 text-sm text-gray-700"
-                        >
-                          <option value="SUPERVISOR">Supervisor only</option>
-                          <option value="CUSTOMER">Customer only</option>
-                          <option value="BOTH">Supervisor + Customer</option>
-                        </select>
-                      </label>
-                    </div>
-                    <textarea
-                      value={communicationDraft}
-                      onChange={(event) => setCommunicationDraft(event.target.value)}
-                      placeholder="Write update for supervisor/customer..."
-                      className="min-h-28 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-700"
-                    />
-                    {communicationError ? <p className="text-sm font-medium text-red-600">{communicationError}</p> : null}
-                    {communicationSuccess ? <p className="text-sm font-medium text-green-700">{communicationSuccess}</p> : null}
-                    <button
-                      type="button"
-                      disabled={sendingCommunication || !communicationDraft.trim()}
-                      onClick={async () => {
-                        if (!communicationDraft.trim()) return;
-                        try {
-                          setSendingCommunication(true);
-                          setCommunicationError("");
-                          const sent = await sendCommunicationApi({
-                            incident: incident.id,
-                            channel: "Email",
-                            recipient:
-                              recipientTarget === "SUPERVISOR"
-                                ? "Supervisor"
-                                : recipientTarget === "BOTH"
-                                  ? "Supervisor + Incident Reporter"
-                                  : "Incident Reporter",
-                            recipientTarget,
-                            content: communicationDraft.trim(),
-                          });
-                          setCommunications((current) => [sent, ...current]);
-                          setCommunicationSuccess(sent.status || "Message sent.");
-                          setCommunicationDraft("");
-                        } catch (error) {
-                          setCommunicationError(error instanceof Error ? error.message : "Unable to send communication.");
-                        } finally {
-                          setSendingCommunication(false);
-                        }
-                      }}
-                      className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-70"
-                    >
-                      {sendingCommunication ? "Sending..." : "Send Email Update"}
-                    </button>
-                  </div>
-                ) : null}
-
-                {isCustomer ? <p className="text-xs text-blue-700">Email updates sent to you for this incident also appear here in your portal.</p> : null}
-                {communicationsLoading ? <p className="text-sm text-gray-500">Loading communication history...</p> : null}
-                {!communicationsLoading && communications.length === 0 ? (
-                  <p className="text-sm text-gray-600">No communications recorded for this incident yet.</p>
-                ) : null}
-                {communications.map((entry) => (
-                  <article key={entry.id} className="rounded-lg border border-gray-200 p-3">
-                    <div className="flex items-center justify-between text-xs text-gray-500">
-                      <span>{entry.type}</span>
-                      <span>{entry.time}</span>
-                    </div>
-                    <p className="mt-1 text-sm font-semibold text-gray-900">To: {entry.recipient}</p>
-                    <p className="text-xs text-blue-700">{entry.status}</p>
-                    {entry.content ? <p className="mt-2 text-sm text-gray-700">{entry.content}</p> : null}
-                  </article>
-                ))}
+              <div className="space-y-3">
+                <p className="text-xs text-gray-600">
+                  Direct chat for {incident.id}. Messages are delivered to the recipient&apos;s inbox.
+                </p>
+                <ChatWorkspace variant="panel" incidentReference={incident.id} initialRecipientEmail={chatRecipientEmail} />
               </div>
+            ) : tab === "classification" ? (
+              <IncidentClassificationPanel incidentId={incident.id} />
+            ) : tab === "root-cause" ? (
+              <IncidentRootCausePanel incidentId={incident.id} />
             ) : tab === "attachments" ? (
               incident.attachmentUrls && incident.attachmentUrls.length > 0 ? (
                 <div className="space-y-3">
                   {attachmentError ? <p className="text-sm font-medium text-red-600">{attachmentError}</p> : null}
                   <div className="grid gap-3 md:grid-cols-2">
-                  {incident.attachmentUrls.map((url) => {
+                  {attachmentsPagination.paginatedItems.map((url) => {
                     const resolved = resolveAttachmentUrl(url);
                     const video = isVideoAttachment(url);
                     const filename = attachmentFilename(url);
@@ -476,6 +407,13 @@ export function IncidentDetailPage() {
                     );
                   })}
                 </div>
+                <ListPagination
+                  page={attachmentsPagination.page}
+                  totalPages={attachmentsPagination.totalPages}
+                  totalItems={attachmentsPagination.totalItems}
+                  pageSize={attachmentsPagination.pageSize}
+                  onPageChange={attachmentsPagination.setPage}
+                />
                 </div>
               ) : (
                 <p className="text-sm text-gray-600">No attachments uploaded yet.</p>
@@ -518,7 +456,14 @@ export function IncidentDetailPage() {
             </div>
           </SurfaceCard>
 
-          <Link to="/map" className="block rounded-lg border border-gray-300 px-4 py-3 text-center text-sm font-medium text-gray-700 transition-colors hover:bg-gray-100">
+          <Link
+            to={buildMapHref({
+              incidentId: incident.id,
+              lat: incident.latitude ?? undefined,
+              lng: incident.longitude ?? undefined,
+            })}
+            className="block rounded-lg border border-gray-300 px-4 py-3 text-center text-sm font-medium text-gray-700 transition-colors hover:bg-gray-100"
+          >
             View Incident on Map
           </Link>
         </div>

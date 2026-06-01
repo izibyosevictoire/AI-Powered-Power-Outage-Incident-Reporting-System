@@ -8,6 +8,9 @@ spring:
 
 app:
   auth:
+    email:
+      # true = log emails to the auth-service console (no SMTP). Good for quick local testing.
+      dev-log-only: false
     email-verification:
       enabled: true
       from: your@gmail.com

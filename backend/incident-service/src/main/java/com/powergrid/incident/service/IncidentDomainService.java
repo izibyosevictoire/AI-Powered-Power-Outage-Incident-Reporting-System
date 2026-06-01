@@ -4,6 +4,7 @@ import com.powergrid.incident.dto.AssignIncidentRequest;
 import com.powergrid.incident.dto.CreateIncidentRequest;
 import com.powergrid.incident.dto.UpdateIncidentStatusRequest;
 import com.powergrid.incident.model.Incident;
+import com.powergrid.incident.util.RwandaGeoUtil;
 import com.powergrid.incident.model.IncidentPriority;
 import com.powergrid.incident.model.IncidentStatus;
 import com.powergrid.incident.repository.IncidentRepository;
@@ -28,6 +29,7 @@ import java.util.UUID;
 public class IncidentDomainService {
 
     private static final int MAX_ATTACHMENTS = 5;
+    private static final int MAX_DESCRIPTION_WORDS = 200;
     private static final long MAX_ATTACHMENT_SIZE_BYTES = 10L * 1024L * 1024L;
 
     private final IncidentRepository incidentRepository;
@@ -67,6 +69,9 @@ public class IncidentDomainService {
     }
 
     public Incident create(CreateIncidentRequest request, List<MultipartFile> attachments) {
+        validateDescription(request.getDescription());
+        requireAttachments(attachments);
+
         Incident incident = new Incident();
         String reference = generateReferenceNumber();
         incident.setReferenceNumber(reference);
@@ -78,6 +83,7 @@ public class IncidentDomainService {
         incident.setAffectedCustomers(request.getAffectedCustomers());
         incident.setReporterName(trimOptional(request.getReporterName()));
         incident.setReporterEmail(trimOptionalLowercase(request.getReporterEmail()));
+        applyCoordinates(incident, request.getLatitude(), request.getLongitude());
         incident.setPriority(derivePriority(request.getAffectedCustomers(), request.getIncidentType()));
         incident.setStatus(IncidentStatus.REPORTED);
         incident.setAssignedTeam("Unassigned");
@@ -170,6 +176,31 @@ public class IncidentDomainService {
         String raw = filename.substring(dot).toLowerCase(Locale.ROOT);
         if (raw.length() > 10) return "";
         return raw;
+    }
+
+    private void validateDescription(String description) {
+        if (description == null || description.isBlank()) {
+            throw new IllegalArgumentException("Description is required.");
+        }
+        String trimmed = description.trim();
+        int words = trimmed.isEmpty() ? 0 : trimmed.split("\\s+").length;
+        if (words > MAX_DESCRIPTION_WORDS) {
+            throw new IllegalArgumentException("Description must be at most " + MAX_DESCRIPTION_WORDS + " words.");
+        }
+    }
+
+    private void requireAttachments(List<MultipartFile> attachments) {
+        if (attachments == null || attachments.isEmpty()) {
+            throw new IllegalArgumentException("At least one photo or video attachment is required.");
+        }
+        boolean hasFile = attachments.stream().anyMatch(file -> file != null && !file.isEmpty());
+        if (!hasFile) {
+            throw new IllegalArgumentException("At least one photo or video attachment is required.");
+        }
+    }
+
+    private void applyCoordinates(Incident incident, Double latitude, Double longitude) {
+        RwandaGeoUtil.applyIncidentCoordinates(incident, latitude, longitude);
     }
 
     private IncidentPriority derivePriority(Integer affectedCustomers, String incidentType) {
