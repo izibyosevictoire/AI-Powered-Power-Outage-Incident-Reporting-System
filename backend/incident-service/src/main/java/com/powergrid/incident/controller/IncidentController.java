@@ -111,6 +111,24 @@ public class IncidentController {
         return incidentDomainService.updateStatus(referenceNumber, request, requesterRole);
     }
 
+    @PatchMapping("/{referenceNumber}/confirm")
+    public Incident confirmResolution(
+            @PathVariable String referenceNumber,
+            @RequestHeader(value = "X-User-Email", required = false) String requesterEmail,
+            @RequestHeader(value = "X-User-Role", required = false) String requesterRole
+    ) {
+        return incidentDomainService.confirmResolution(referenceNumber, requesterEmail, requesterRole);
+    }
+
+    @PatchMapping("/{referenceNumber}/confirm/decline")
+    public Incident declineResolution(
+            @PathVariable String referenceNumber,
+            @RequestHeader(value = "X-User-Email", required = false) String requesterEmail,
+            @RequestHeader(value = "X-User-Role", required = false) String requesterRole
+    ) {
+        return incidentDomainService.declineResolution(referenceNumber, requesterEmail, requesterRole);
+    }
+
     @PatchMapping("/{referenceNumber}/assign")
     public Incident assignTeam(
             @PathVariable String referenceNumber,

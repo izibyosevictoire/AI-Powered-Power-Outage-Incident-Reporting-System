@@ -31,7 +31,7 @@ export function ChatLauncher() {
         aria-label={unreadTotal > 0 ? `Chat, ${unreadTotal} unread messages` : "Chat"}
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
-        className={`group relative flex h-9 items-center overflow-hidden rounded-md border border-blue-200 bg-white pl-2 text-[#005BAA] transition-[max-width,padding] duration-200 ease-out ${
+        className={`group relative flex h-9 items-center overflow-visible rounded-md border border-blue-200 bg-white pl-2 text-[#005BAA] transition-[max-width,padding] duration-200 ease-out ${
           open ? "max-w-[5.5rem] pr-3" : "max-w-[2.25rem] pr-2 hover:max-w-[5.5rem] hover:pr-3"
         }`}
       >

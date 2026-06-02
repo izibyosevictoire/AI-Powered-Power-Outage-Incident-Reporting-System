@@ -1,7 +1,7 @@
 import type { StatCardItem } from "../../types/app";
 
 const TONE_MAP: Record<StatCardItem["tone"], string> = {
-  blue: "bg-blue-50 text-blue-600",
+  blue: "bg-[#EAF3FC] text-[#005BAA]",
   green: "bg-green-50 text-green-600",
   red: "bg-red-50 text-red-600",
   orange: "bg-orange-50 text-orange-600",

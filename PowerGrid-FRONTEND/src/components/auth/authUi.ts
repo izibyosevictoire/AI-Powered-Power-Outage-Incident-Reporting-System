@@ -30,4 +30,4 @@ export const authAlertErrorClass =
   "flex items-start gap-2 rounded-lg border border-red-300/40 bg-red-500/15 px-2.5 py-2 text-[12px] leading-snug text-red-50";
 
 export const authAlertInfoClass =
-  "rounded-lg border border-blue-200/40 bg-blue-500/15 px-2.5 py-2 text-[12px] leading-snug text-blue-50";
+  "rounded-lg border border-[#005BAA]/35 bg-[#005BAA]/15 px-2.5 py-2 text-[12px] leading-snug text-blue-50";

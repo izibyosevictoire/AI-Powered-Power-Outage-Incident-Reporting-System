@@ -22,7 +22,10 @@ export interface NavItem {
 }
 
 export interface Incident {
+  /** Internal id (UUID) for staff routes and API when needed. */
   id: string;
+  /** Per-customer display reference: INC-1, INC-2, … */
+  referenceNumber: string;
   type: string;
   location: string;
   district: string;
@@ -36,6 +39,9 @@ export interface Incident {
   latitude?: number | null;
   longitude?: number | null;
   attachmentUrls?: string[];
+  customerConfirmationRequired?: boolean;
+  customerConfirmedAt?: string | null;
+  customerDeclinedAt?: string | null;
 }
 
 export interface StatCardItem {

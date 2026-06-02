@@ -104,14 +104,16 @@ public class OperationsController {
     @GetMapping("/reports/overall")
     public Map<String, Object> overallReports(
             @RequestHeader(value = "X-User-Email", required = false) String requesterEmail,
-            @RequestHeader(value = "X-User-Role", required = false) String requesterRole
+            @RequestHeader(value = "X-User-Role", required = false) String requesterRole,
+            @RequestParam(value = "startDate", required = false) String startDate,
+            @RequestParam(value = "endDate", required = false) String endDate
     ) {
         operationsService.requirePermission(
                 requesterEmail,
                 "reports.overall.generate",
                 "Forbidden: you need Generate Overall Reports permission to view this report."
         );
-        return operationsService.getOverallReportsData();
+        return operationsService.getOverallReportsData(startDate, endDate);
     }
 
     @GetMapping("/knowledge-base")

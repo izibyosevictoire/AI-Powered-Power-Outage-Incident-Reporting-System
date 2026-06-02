@@ -504,8 +504,23 @@ public class ResourceDispatchService {
         if (reference.isBlank()) {
             throw new IllegalArgumentException("incidentId is required.");
         }
-        return incidentRepository.findByReferenceNumber(reference)
-                .orElseThrow(() -> new IllegalArgumentException("Incident not found."));
+        try {
+            UUID id = UUID.fromString(reference);
+            return incidentRepository.findById(id)
+                    .orElseThrow(() -> new IllegalArgumentException("Incident not found."));
+        } catch (IllegalArgumentException ignored) {
+            // Not a UUID — resolve by customer reference (INC-n).
+        }
+        List<Incident> matches = incidentRepository.findAllByReferenceNumber(reference);
+        if (matches.size() == 1) {
+            return matches.get(0);
+        }
+        if (matches.isEmpty()) {
+            throw new IllegalArgumentException("Incident not found.");
+        }
+        throw new IllegalArgumentException(
+                "Multiple incidents use reference " + reference + ". Select the incident from the list."
+        );
     }
 
     private List<Map<String, String>> listTechnicians(String requesterEmail, String requesterRole) {

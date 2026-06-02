@@ -5,6 +5,7 @@ type IncidentApiStatus = "REPORTED" | "VERIFIED" | "ASSIGNED" | "IN_PROGRESS" | 
 type IncidentApiPriority = "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
 
 interface IncidentApiItem {
+  id: string;
   referenceNumber: string;
   incidentType: string;
   location: string;
@@ -19,6 +20,9 @@ interface IncidentApiItem {
   latitude?: number | null;
   longitude?: number | null;
   attachmentUrls?: string[] | null;
+  customerConfirmationRequired?: boolean;
+  customerConfirmedAt?: string | null;
+  customerDeclinedAt?: string | null;
 }
 
 export interface CreateIncidentPayload {
@@ -62,7 +66,8 @@ function toApiStatus(status: Incident["status"]): IncidentApiStatus {
 
 function mapIncident(item: IncidentApiItem): Incident {
   return {
-    id: item.referenceNumber,
+    id: String(item.id),
+    referenceNumber: item.referenceNumber,
     type: item.incidentType,
     location: item.location,
     district: item.district ?? "N/A",
@@ -76,6 +81,9 @@ function mapIncident(item: IncidentApiItem): Incident {
     latitude: item.latitude ?? null,
     longitude: item.longitude ?? null,
     attachmentUrls: item.attachmentUrls ?? [],
+    customerConfirmationRequired: item.customerConfirmationRequired ?? false,
+    customerConfirmedAt: item.customerConfirmedAt ?? null,
+    customerDeclinedAt: item.customerDeclinedAt ?? null,
   };
 }
 
@@ -134,6 +142,20 @@ export async function assignIncidentTeamApi(referenceNumber: string, teamName: s
   const response = await apiRequest<IncidentApiItem>(`/api/v1/incidents/${referenceNumber}/assign`, {
     method: "PATCH",
     body: JSON.stringify({ teamName }),
+  });
+  return mapIncident(response);
+}
+
+export async function confirmIncidentResolutionApi(referenceNumber: string): Promise<Incident> {
+  const response = await apiRequest<IncidentApiItem>(`/api/v1/incidents/${referenceNumber}/confirm`, {
+    method: "PATCH",
+  });
+  return mapIncident(response);
+}
+
+export async function declineIncidentResolutionApi(referenceNumber: string): Promise<Incident> {
+  const response = await apiRequest<IncidentApiItem>(`/api/v1/incidents/${referenceNumber}/confirm/decline`, {
+    method: "PATCH",
   });
   return mapIncident(response);
 }

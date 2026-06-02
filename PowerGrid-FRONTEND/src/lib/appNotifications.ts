@@ -6,7 +6,7 @@ import {
 } from "./operationsApi";
 import {
   incidentsForRole,
-  isAssignedToUser,
+  isAssignedToTeam,
   notificationsForRole,
   type DashboardNotification,
 } from "./dashboardRoleConfig";
@@ -32,13 +32,14 @@ function incidentHref(incidentId: string) {
   return `/incidents/${incidentId}`;
 }
 
-/** Keys like `INC-20250601-1234-progress` → `INC-20250601-1234` */
+/** Notification keys: `{routeKey}-suffix` → route key (UUID or INC-n). */
 function incidentIdFromKey(key: string) {
-  if (!key.startsWith("INC-")) return null;
-  const match = key.match(/^(INC-\d{8}-\d{4})(?:-|$)/);
-  if (match) return match[1];
-  const parts = key.split("-");
-  if (parts.length >= 3) return parts.slice(0, 3).join("-");
+  const uuidMatch = key.match(
+    /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:-|$)/i,
+  );
+  if (uuidMatch) return uuidMatch[1];
+  const incMatch = key.match(/^(INC-\d+)(?:-|$)/i);
+  if (incMatch) return incMatch[1];
   return null;
 }
 
@@ -56,7 +57,7 @@ function staffDeadlineNotifications(incidents: Incident[], user: User, teamNames
   const items: AppNotification[] = [];
   const now = Date.now();
 
-  for (const incident of incidents.filter((i) => isAssignedToUser(i, user, teamNames))) {
+  for (const incident of incidents.filter((i) => isAssignedToTeam(i, teamNames))) {
     const reportedAt = new Date(incident.reportedTime).getTime();
     if (Number.isNaN(reportedAt)) continue;
 
@@ -68,7 +69,7 @@ function staffDeadlineNotifications(incidents: Incident[], user: User, teamNames
       items.push({
         id: `${incident.id}-deadline-passed`,
         title: "SLA deadline passed",
-        message: `${incident.id} is overdue. Update status immediately.`,
+        message: `${incident.referenceNumber} is overdue. Update status immediately.`,
         tone: "warning",
         href: incidentHref(incident.id),
       });
@@ -76,7 +77,7 @@ function staffDeadlineNotifications(incidents: Incident[], user: User, teamNames
       items.push({
         id: `${incident.id}-deadline-soon`,
         title: "SLA deadline soon",
-        message: `${incident.id} deadline in ${Math.max(0, remainingMinutes)} minutes.`,
+        message: `${incident.referenceNumber} deadline in ${Math.max(0, remainingMinutes)} minutes.`,
         tone: "warning",
         href: incidentHref(incident.id),
       });

@@ -10,6 +10,10 @@ import { usePagination } from "../hooks/usePagination";
 
 import { MapResizeHandler } from "../components/map/MapResizeHandler";
 import { MapFocus, RwandaBoundsLock, RwandaCountryFit } from "../components/map/RwandaMapLayers";
+import { useAuth } from "../hooks/useAuth";
+import { isAssignedToTeam } from "../lib/dashboardRoleConfig";
+import { listIncidentsApi } from "../lib/incidentApi";
+import { getMyTeamsApi } from "../lib/operationsApi";
 
 import { RWANDA_BOUNDS, RWANDA_CENTER, RWANDA_MAX_ZOOM, RWANDA_PIN_ZOOM } from "../lib/rwandaMap";
 
@@ -52,6 +56,7 @@ function severityColor(severity: string) {
 
 
 export function OutageMapPage() {
+  const { user } = useAuth();
 
   const [searchParams] = useSearchParams();
 
@@ -88,18 +93,27 @@ export function OutageMapPage() {
       try {
 
         const rows = await getOutagePointsApi();
+        let visibleRows = rows;
+        if (user?.role === "technician") {
+          const teamNames = await getMyTeamsApi();
+          const incidents = await listIncidentsApi();
+          const allowedIds = new Set(
+            incidents.filter((incident) => isAssignedToTeam(incident, teamNames)).map((incident) => incident.referenceNumber),
+          );
+          visibleRows = rows.filter((row) => allowedIds.has(row.id));
+        }
 
         if (!mounted) return;
 
-        setOutages(rows);
+        setOutages(visibleRows);
 
-        if (focusIncidentId && rows.some((row) => row.id === focusIncidentId)) {
+        if (focusIncidentId && visibleRows.some((row) => row.id === focusIncidentId)) {
 
           setSelected(focusIncidentId);
 
-        } else if (!focusIncidentId && rows[0]) {
+        } else if (!focusIncidentId && visibleRows[0]) {
 
-          setSelected(rows[0].id);
+          setSelected(visibleRows[0].id);
 
         }
 
@@ -117,7 +131,7 @@ export function OutageMapPage() {
 
     };
 
-  }, [focusIncidentId]);
+  }, [focusIncidentId, user]);
 
 
 
@@ -266,7 +280,7 @@ export function OutageMapPage() {
 
                       </p>
 
-                      <Link to={`/incidents/${item.id}`} className="font-semibold text-[#005BAA] hover:underline">
+                      <Link to={`/incidents/${item.referenceNumber}`} className="font-semibold text-[#005BAA] hover:underline">
 
                         Open incident
 

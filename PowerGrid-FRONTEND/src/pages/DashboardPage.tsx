@@ -15,6 +15,7 @@ import {
 } from "../lib/dashboardRoleConfig";
 import { fetchAppNotifications } from "../lib/appNotifications";
 import { listIncidentsApi } from "../lib/incidentApi";
+import { getMyTeamsApi } from "../lib/operationsApi";
 import type { DashboardNotification } from "../lib/dashboardRoleConfig";
 
 const REFRESH_MS = 30_000;
@@ -25,6 +26,7 @@ export function DashboardPage() {
   const navigate = useNavigate();
   const [incidents, setIncidents] = useState<Awaited<ReturnType<typeof listIncidentsApi>>>([]);
   const [notifications, setNotifications] = useState<DashboardNotification[]>([]);
+  const [teamNames, setTeamNames] = useState<string[]>([]);
   const [loadError, setLoadError] = useState("");
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [reportOpen, setReportOpen] = useState(false);
@@ -35,6 +37,15 @@ export function DashboardPage() {
       try {
         const rows = await listIncidentsApi();
         setIncidents(rows);
+        if (user.role === "technician") {
+          try {
+            setTeamNames(await getMyTeamsApi());
+          } catch {
+            setTeamNames([]);
+          }
+        } else {
+          setTeamNames([]);
+        }
         try {
           setNotifications(await fetchAppNotifications(user, rows));
         } catch {
@@ -68,17 +79,17 @@ export function DashboardPage() {
   const roleView = useMemo(() => {
     if (!user) return null;
     const copy = dashboardCopyForRole(user.role);
-    const scoped = incidentsForRole(incidents, user);
+    const scoped = incidentsForRole(incidents, user, teamNames);
     return {
       copy,
       greeting: copy.greeting(user.name.split(" ")[0] ?? user.name),
-      summaryLine: summaryLineForRole(incidents, user),
-      stats: statsForRole(incidents, user),
+      summaryLine: summaryLineForRole(incidents, user, teamNames),
+      stats: statsForRole(incidents, user, teamNames),
       incidents: sortIncidentsForDashboard(scoped, user.role),
       quickActions: quickActionsForRole(user.role, user.permissions),
-      canReport: hasPermission("incident.create_with_evidence"),
+      canReport: user.role === "customer" && hasPermission("incident.create_with_evidence"),
     };
-  }, [incidents, user]);
+  }, [incidents, teamNames, user]);
 
   if (!user || !roleView) return null;
 

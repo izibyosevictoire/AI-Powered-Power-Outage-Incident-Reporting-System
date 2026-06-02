@@ -208,7 +208,7 @@ export function RegisterPage() {
                 </div>
 
                 {pendingVerificationEmail ? (
-                  <div className="space-y-2 rounded-lg border border-blue-200/40 bg-blue-500/15 p-3">
+                  <div className="space-y-2 rounded-lg border border-[#005BAA]/35 bg-[#005BAA]/15 p-3">
                     <p className="text-xs text-blue-100">
                       Verify <span className="font-semibold text-white">{pendingVerificationEmail}</span>
                     </p>

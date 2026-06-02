@@ -55,7 +55,7 @@ export function IncidentClassificationPanel({ incidentId }: IncidentClassificati
 
   if (!item) {
     return (
-      <p className="rounded-lg border border-dashed border-blue-200 bg-blue-50/40 px-4 py-6 text-sm text-gray-600">
+      <p className="rounded-lg border border-dashed border-blue-100 bg-[#EAF3FC]/70 px-4 py-6 text-sm text-gray-600">
         No AI classification is available for this incident yet. It may still be processing or was reported before AI
         analysis was enabled.
       </p>
@@ -105,7 +105,7 @@ export function IncidentClassificationPanel({ incidentId }: IncidentClassificati
           <span>{(item.confidence * 100).toFixed(0)}%</span>
         </div>
         <div className="mt-2 h-2 rounded-full bg-gray-200">
-          <div className="h-full rounded-full bg-blue-500" style={{ width: `${item.confidence * 100}%` }} />
+          <div className="h-full rounded-full bg-[#005BAA]" style={{ width: `${item.confidence * 100}%` }} />
         </div>
       </div>
 

@@ -298,14 +298,22 @@ export interface ReportSection {
 
 export interface OverallReportsPayload {
   generatedAt: string;
+  dateRange?: {
+    startDate: string;
+    endDate: string;
+  };
   incidents: ReportSection;
   operations: ReportSection;
   technicians: ReportSection;
   regions: ReportSection;
 }
 
-export async function getOverallReportsApi() {
-  return apiRequest<OverallReportsPayload>("/api/v1/operations/reports/overall");
+export async function getOverallReportsApi(params?: { startDate?: string; endDate?: string }) {
+  const query = new URLSearchParams();
+  if (params?.startDate) query.set("startDate", params.startDate);
+  if (params?.endDate) query.set("endDate", params.endDate);
+  const suffix = query.toString() ? `?${query}` : "";
+  return apiRequest<OverallReportsPayload>(`/api/v1/operations/reports/overall${suffix}`);
 }
 
 export async function getCommunicationsApi() {

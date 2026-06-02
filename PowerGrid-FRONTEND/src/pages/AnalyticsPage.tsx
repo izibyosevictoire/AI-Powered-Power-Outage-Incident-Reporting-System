@@ -17,9 +17,10 @@ import {
 } from "recharts";
 import { getAnalyticsApi } from "../lib/operationsApi";
 import { downloadBrandedPdf } from "../lib/pdfExport";
+import { chartColors, chartPrimary, chartSuccess, chartWarning } from "../lib/brandConfig";
 import type { StatCardItem } from "../types/app";
 
-const PIE_COLORS = ["#2563eb", "#f59e0b", "#ef4444", "#8b5cf6", "#10b981", "#06b6d4", "#84cc16"];
+const PIE_COLORS = [...chartColors];
 
 export function AnalyticsPage() {
   const [kpis, setKpis] = useState<StatCardItem[]>([]);
@@ -108,8 +109,8 @@ export function AnalyticsPage() {
                 <YAxis tick={{ fill: "#6b7280", fontSize: 12 }} axisLine={false} tickLine={false} />
                 <Tooltip />
                 <Legend />
-                <Bar dataKey="reported" fill="#2563eb" radius={[4, 4, 0, 0]} name="Reported" />
-                <Bar dataKey="resolved" fill="#10b981" radius={[4, 4, 0, 0]} name="Resolved" />
+                <Bar dataKey="reported" fill={chartPrimary} radius={[4, 4, 0, 0]} name="Reported" />
+                <Bar dataKey="resolved" fill={chartSuccess} radius={[4, 4, 0, 0]} name="Resolved" />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -148,7 +149,7 @@ export function AnalyticsPage() {
               <XAxis dataKey="name" tick={{ fill: "#6b7280", fontSize: 12 }} axisLine={false} tickLine={false} />
               <YAxis tick={{ fill: "#6b7280", fontSize: 12 }} axisLine={false} tickLine={false} />
               <Tooltip />
-              <Bar dataKey="value" fill="#f59e0b" radius={[4, 4, 0, 0]} name="Incidents" />
+              <Bar dataKey="value" fill={chartWarning} radius={[4, 4, 0, 0]} name="Incidents" />
             </BarChart>
           </ResponsiveContainer>
         </div>

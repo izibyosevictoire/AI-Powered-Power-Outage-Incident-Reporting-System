@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { ListPagination } from "../components/common/ListPagination";
 import { PageHeader } from "../components/common/PageHeader";
@@ -7,7 +7,11 @@ import { SurfaceCard } from "../components/common/SurfaceCard";
 const PAGE_SIZE = 8;
 import { useAuth } from "../hooks/useAuth";
 import { usePagination } from "../hooks/usePagination";
+import { isAssignedToTeam } from "../lib/dashboardRoleConfig";
+import { incidentDetailPath, incidentLabel } from "../lib/incidentPaths";
 import { listIncidentsApi } from "../lib/incidentApi";
+import { getMyTeamsApi } from "../lib/operationsApi";
+import { downloadBrandedPdf } from "../lib/pdfExport";
 import type { Incident } from "../types/app";
 
 function pill(value: string) {
@@ -28,7 +32,7 @@ function resolveSlaHours(priority: Incident["priority"]) {
 }
 
 export function IncidentListPage() {
-  const { user } = useAuth();
+  const { user, hasPermission } = useAuth();
   const [incidents, setIncidents] = useState<Incident[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -37,13 +41,10 @@ export function IncidentListPage() {
   const [progress, setProgress] = useState<"all" | "pending" | "done">("all");
   const [status, setStatus] = useState("all");
   const [priority, setPriority] = useState("all");
-  const [notificationPermission, setNotificationPermission] = useState<NotificationPermission>(
-    typeof window !== "undefined" && "Notification" in window ? Notification.permission : "denied",
-  );
   const [page, setPage] = useState(1);
-  const [popupAlerts, setPopupAlerts] = useState<{ id: string; message: string; incidentId: string; tone: "red" | "amber" }[]>([]);
-  const notifiedAlertKeysRef = useRef<Set<string>>(new Set());
-  const popupTimersRef = useRef<Map<string, number>>(new Map());
+  const [teamNames, setTeamNames] = useState<string[]>([]);
+  const [selectedReportIncidentId, setSelectedReportIncidentId] = useState("");
+  const [exportingReport, setExportingReport] = useState(false);
 
   async function loadIncidents(silent = false) {
     try {
@@ -67,6 +68,24 @@ export function IncidentListPage() {
   }, []);
 
   useEffect(() => {
+    let mounted = true;
+    if (!user || user.role !== "technician") {
+      setTeamNames([]);
+      return;
+    }
+    void getMyTeamsApi()
+      .then((teams) => {
+        if (mounted) setTeamNames(teams);
+      })
+      .catch(() => {
+        if (mounted) setTeamNames([]);
+      });
+    return () => {
+      mounted = false;
+    };
+  }, [user]);
+
+  useEffect(() => {
     if (!user || user.role !== "technician") return;
     const poller = window.setInterval(() => {
       loadIncidents(true);
@@ -76,24 +95,17 @@ export function IncidentListPage() {
     };
   }, [user]);
 
-  useEffect(() => {
-    return () => {
-      popupTimersRef.current.forEach((timerId) => window.clearTimeout(timerId));
-      popupTimersRef.current.clear();
-    };
-  }, []);
-
   const rows = useMemo(() => {
     if (!user) return [];
     const base =
       user.role === "customer"
         ? incidents.filter((item) => item.reporterEmail === user.email)
         : user.role === "technician"
-          ? incidents.filter((item) => item.assignedTo === user.name || item.assignedTo === "Unassigned")
+          ? incidents.filter((item) => isAssignedToTeam(item, teamNames))
           : incidents;
 
     return base.filter((item) => {
-      const searchMatch = [item.id, item.type, item.location].some((text) =>
+      const searchMatch = [item.referenceNumber, item.id, item.type, item.location].some((text) =>
         text.toLowerCase().includes(search.toLowerCase()),
       );
       const isDone = item.status === "Resolved" || item.status === "Closed";
@@ -102,7 +114,7 @@ export function IncidentListPage() {
       const priorityMatch = priority === "all" || item.priority === priority;
       return searchMatch && progressMatch && statusMatch && priorityMatch;
     });
-  }, [incidents, priority, progress, search, status, user]);
+  }, [incidents, priority, progress, search, status, teamNames, user]);
 
   const totalPages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
 
@@ -123,7 +135,7 @@ export function IncidentListPage() {
     if (!user || user.role !== "technician") return [];
 
     const now = Date.now();
-    const assigned = incidents.filter((item) => item.assignedTo === user.name);
+    const assigned = incidents.filter((item) => isAssignedToTeam(item, teamNames));
     return assigned
       .map((incident) => {
         const reportedAt = new Date(incident.reportedTime).getTime();
@@ -138,7 +150,7 @@ export function IncidentListPage() {
             id: `${incident.id}-assignment`,
             incidentId: incident.id,
             tone: "amber" as const,
-            message: `Assignment alert: ${incident.id} is assigned to you and awaiting status update.`,
+            message: `Assignment alert: ${incident.referenceNumber} is assigned to you and awaiting status update.`,
           };
         }
         if (remainingMs <= 0 && incident.status !== "Resolved" && incident.status !== "Closed") {
@@ -146,7 +158,7 @@ export function IncidentListPage() {
             id: `${incident.id}-deadline-passed`,
             incidentId: incident.id,
             tone: "red" as const,
-            message: `Deadline passed for ${incident.id}. Update status immediately.`,
+            message: `Deadline passed for ${incident.referenceNumber}. Update status immediately.`,
           };
         }
         if (remainingMinutes <= 60 && incident.status !== "Resolved" && incident.status !== "Closed") {
@@ -154,47 +166,16 @@ export function IncidentListPage() {
             id: `${incident.id}-deadline-soon`,
             incidentId: incident.id,
             tone: "amber" as const,
-            message: `Timer alert: ${incident.id} deadline in ${Math.max(0, remainingMinutes)} min.`,
+            message: `Timer alert: ${incident.referenceNumber} deadline in ${Math.max(0, remainingMinutes)} min.`,
           };
         }
         return null;
       })
       .filter((item): item is { id: string; incidentId: string; tone: "red" | "amber"; message: string } => Boolean(item));
-  }, [incidents, user]);
+  }, [incidents, teamNames, user]);
   const technicianAlertsPagination = usePagination(technicianAlerts, 6);
 
-  useEffect(() => {
-    if (!user || user.role !== "technician") return;
-
-    technicianAlerts.forEach((alert) => {
-      if (notifiedAlertKeysRef.current.has(alert.id)) return;
-      notifiedAlertKeysRef.current.add(alert.id);
-
-      setPopupAlerts((current) => {
-        const next = [{ id: alert.id, message: alert.message, incidentId: alert.incidentId, tone: alert.tone }, ...current];
-        return next.slice(0, 4);
-      });
-
-      const timerId = window.setTimeout(() => {
-        setPopupAlerts((current) => current.filter((item) => item.id !== alert.id));
-        popupTimersRef.current.delete(alert.id);
-      }, 10000);
-      popupTimersRef.current.set(alert.id, timerId);
-
-      if (typeof window !== "undefined" && "Notification" in window && Notification.permission === "granted") {
-        new Notification("Technician Alert", {
-          body: alert.message,
-          tag: alert.id,
-        });
-      }
-    });
-  }, [technicianAlerts, user]);
-
-  async function enableNotificationPopups() {
-    if (typeof window === "undefined" || !("Notification" in window)) return;
-    const permission = await Notification.requestPermission();
-    setNotificationPermission(permission);
-  }
+  const canGenerateOperationalReport = user?.role === "technician" && hasPermission("reports.operational.generate");
 
   return (
     <div className="space-y-6">
@@ -202,15 +183,7 @@ export function IncidentListPage() {
         title={user?.role === "customer" ? "My Reports" : "Incident Management"}
         subtitle="Track reported incidents and monitor progress."
         actions={
-          <div className="flex items-center gap-2">
-            {user?.role === "technician" ? (
-              <button
-                onClick={enableNotificationPopups}
-                className="rounded-lg border border-gray-300 px-3 py-2 text-xs font-semibold text-gray-700"
-              >
-                {notificationPermission === "granted" ? "Popup Alerts Enabled" : "Enable Popup Alerts"}
-              </button>
-            ) : null}
+          user?.role === "customer" ? (
             <Link
               to="/dashboard"
               state={{ openReport: true }}
@@ -218,7 +191,7 @@ export function IncidentListPage() {
             >
               Report new incident
             </Link>
-          </div>
+          ) : null
         }
       />
 
@@ -251,6 +224,100 @@ export function IncidentListPage() {
             <option value="Low">Low</option>
           </select>
         </div>
+        {canGenerateOperationalReport ? (
+          <div className="mt-4 rounded-lg border border-blue-100 bg-[#F8FBFF] p-3">
+            <p className="text-xs font-semibold text-[#003F7D]">Operational Report Export</p>
+            <p className="mt-1 text-xs text-gray-600">
+              Generate a report for one incident or all incidents assigned to your team.
+            </p>
+            <div className="mt-3 flex flex-wrap items-end gap-2">
+              <label className="flex min-w-[14rem] flex-col gap-1 text-xs text-gray-600">
+                <span>Specific incident</span>
+                <select
+                  value={selectedReportIncidentId}
+                  onChange={(event) => setSelectedReportIncidentId(event.target.value)}
+                  className="h-9 rounded-lg border border-gray-300 bg-white px-3 text-sm text-gray-700"
+                >
+                  <option value="">Select incident</option>
+                  {rows.map((incident) => (
+                    <option key={incident.id} value={incident.id}>
+                      {incidentLabel(incident)} · {incident.type}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button
+                type="button"
+                disabled={exportingReport || !selectedReportIncidentId}
+                onClick={async () => {
+                  const target = rows.find((incident) => incident.id === selectedReportIncidentId);
+                  if (!target) return;
+                  try {
+                    setExportingReport(true);
+                    await downloadBrandedPdf(
+                      `operational-report-${target.id}.pdf`,
+                      `Operational Report - ${target.id}`,
+                      [
+                        `Incident ID: ${target.id}`,
+                        `Type: ${target.type}`,
+                        `Status: ${target.status}`,
+                        `Priority: ${target.priority}`,
+                        `Assigned Team: ${target.assignedTo}`,
+                        `District: ${target.district}`,
+                        `Location: ${target.location}`,
+                        `Affected Customers: ${target.affectedCustomers}`,
+                        `Reported By: ${target.reportedBy}`,
+                        `Reported Time: ${target.reportedTime}`,
+                        "",
+                        "Generated for technician operational review.",
+                      ],
+                      { reportSubtitle: "Specific incident operational report" },
+                    );
+                  } catch (error) {
+                    alert(error instanceof Error ? error.message : "Unable to export incident report.");
+                  } finally {
+                    setExportingReport(false);
+                  }
+                }}
+                className="h-9 rounded-lg border border-gray-300 bg-white px-3 text-xs font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-60"
+              >
+                {exportingReport ? "Exporting..." : "Export Selected (PDF)"}
+              </button>
+              <button
+                type="button"
+                disabled={exportingReport || rows.length === 0}
+                onClick={async () => {
+                  try {
+                    setExportingReport(true);
+                    await downloadBrandedPdf(
+                      "operational-report-all-incidents.pdf",
+                      "Operational Report - All Assigned Incidents",
+                      [
+                        `Total incidents: ${rows.length}`,
+                        "",
+                        ...rows.flatMap((incident) => [
+                          `${incident.referenceNumber} | ${incident.type} | ${incident.status} | ${incident.priority}`,
+                          `  Team: ${incident.assignedTo} | District: ${incident.district} | Affected: ${incident.affectedCustomers}`,
+                          `  Location: ${incident.location}`,
+                          `  Reported: ${incident.reportedTime}`,
+                          "",
+                        ]),
+                      ],
+                      { reportSubtitle: "All incidents assigned to technician team" },
+                    );
+                  } catch (error) {
+                    alert(error instanceof Error ? error.message : "Unable to export operational report.");
+                  } finally {
+                    setExportingReport(false);
+                  }
+                }}
+                className="h-9 rounded-lg bg-[#005BAA] px-3 text-xs font-semibold text-white hover:bg-[#003F7D] disabled:opacity-60"
+              >
+                {exportingReport ? "Exporting..." : "Export All Assigned (PDF)"}
+              </button>
+            </div>
+          </div>
+        ) : null}
       </SurfaceCard>
 
       <SurfaceCard title={`All incidents (${rows.length})`}>
@@ -266,13 +333,13 @@ export function IncidentListPage() {
               {paginatedRows.map((incident) => (
                 <Link
                   key={incident.id}
-                  to={`/incidents/${incident.id}`}
+                  to={incidentDetailPath(incident, user?.role)}
                   className="block rounded-2xl border border-blue-100/80 bg-gradient-to-r from-white to-[#f8fbff] p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-blue-200 hover:shadow-md"
                 >
                   <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <p className="font-semibold text-[#003F7D]">{incident.id}</p>
+                        <p className="font-semibold text-[#003F7D]">{incidentLabel(incident)}</p>
                         <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${pill(incident.priority)}`}>
                           {incident.priority}
                         </span>
@@ -336,32 +403,6 @@ export function IncidentListPage() {
             {technicianAlerts.length === 0 ? <p className="text-sm text-gray-600">No active assignment or timer alerts.</p> : null}
           </div>
         </SurfaceCard>
-      ) : null}
-
-      {user?.role === "technician" && popupAlerts.length > 0 ? (
-        <div className="fixed right-4 top-20 z-50 space-y-2">
-          {popupAlerts.map((popup) => (
-            <div
-              key={popup.id}
-              className={`w-80 rounded-lg border p-3 text-sm shadow-lg ${
-                popup.tone === "red" ? "border-red-200 bg-red-50 text-red-700" : "border-amber-200 bg-amber-50 text-amber-700"
-              }`}
-            >
-              <div className="flex items-start justify-between gap-2">
-                <p className="font-medium">{popup.message}</p>
-                <button
-                  onClick={() => setPopupAlerts((current) => current.filter((item) => item.id !== popup.id))}
-                  className="text-xs font-semibold underline underline-offset-2"
-                >
-                  Close
-                </button>
-              </div>
-              <Link to={`/incidents/${popup.incidentId}`} className="mt-2 inline-block text-xs font-semibold underline underline-offset-2">
-                Open Incident
-              </Link>
-            </div>
-          ))}
-        </div>
       ) : null}
     </div>
   );

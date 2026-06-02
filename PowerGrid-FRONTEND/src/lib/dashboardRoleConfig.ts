@@ -67,9 +67,6 @@ export function isAssignedToTeam(incident: Incident, teamNames: string[]) {
 }
 
 export function isAssignedToUser(incident: Incident, user: User, teamNames: string[] = []) {
-  if (teamNames.length > 0 && isAssignedToTeam(incident, teamNames)) {
-    return true;
-  }
   const assignee = incident.assignedTo.toLowerCase().trim();
   if (!assignee || assignee === "unassigned") return false;
   const name = user.name.toLowerCase().trim();
@@ -77,6 +74,10 @@ export function isAssignedToUser(incident: Incident, user: User, teamNames: stri
   const first = name.split(/\s+/)[0] ?? name;
   if (assignee === name || assignee === email) return true;
   return assignee.includes(name) || assignee.includes(first) || assignee.includes(email);
+}
+
+export function normalizeTeamNames(teamNames: string[] = []) {
+  return teamNames.map((item) => item.trim()).filter(Boolean);
 }
 
 function incidentsInSupervisorScope(incidents: Incident[], user: User) {
@@ -90,18 +91,15 @@ function incidentsInSupervisorScope(incidents: Incident[], user: User) {
   );
 }
 
-export function incidentsForRole(incidents: Incident[], user: User): Incident[] {
+export function incidentsForRole(incidents: Incident[], user: User, teamNames: string[] = []): Incident[] {
   if (user.role === "customer") {
     return incidents.filter(
       (incident) => incident.reporterEmail.toLowerCase() === user.email.toLowerCase(),
     );
   }
   if (user.role === "technician") {
-    return incidents.filter(
-      (incident) =>
-        isAssignedToUser(incident, user) ||
-        (incident.assignedTo === "Unassigned" && isOpen(incident)),
-    );
+    const normalizedTeams = normalizeTeamNames(teamNames);
+    return incidents.filter((incident) => isAssignedToTeam(incident, normalizedTeams));
   }
   if (user.role === "supervisor") {
     return incidentsInSupervisorScope(incidents, user);
@@ -109,10 +107,9 @@ export function incidentsForRole(incidents: Incident[], user: User): Incident[] 
   return incidents;
 }
 
-export function summaryLineForRole(incidents: Incident[], user: User): string {
-  const scoped = incidentsForRole(incidents, user);
+export function summaryLineForRole(incidents: Incident[], user: User, teamNames: string[] = []): string {
+  const scoped = incidentsForRole(incidents, user, teamNames);
   const open = scoped.filter(isOpen);
-  const mine = scoped.filter((i) => isAssignedToUser(i, user));
 
   switch (user.role) {
     case "customer": {
@@ -121,13 +118,8 @@ export function summaryLineForRole(incidents: Incident[], user: User): string {
       return `You have ${open.length} open report(s) and ${scoped.length - open.length} resolved.`;
     }
     case "technician": {
-      const assignedOpen = mine.filter(isOpen);
-      const pool = scoped.filter((i) => i.assignedTo === "Unassigned" && isOpen(i));
-      if (assignedOpen.length === 0 && pool.length === 0) return "No active assignments right now.";
-      const parts: string[] = [];
-      if (assignedOpen.length > 0) parts.push(`${assignedOpen.length} assigned to you`);
-      if (pool.length > 0) parts.push(`${pool.length} unassigned in your queue`);
-      return `${parts.join(" · ")}.`;
+      if (open.length === 0) return "No active assignments for your team right now.";
+      return `${open.length} active incident(s) assigned to your team.`;
     }
     case "supervisor": {
       const unassigned = open.filter((i) => i.assignedTo === "Unassigned");
@@ -146,8 +138,8 @@ export function summaryLineForRole(incidents: Incident[], user: User): string {
   }
 }
 
-export function statsForRole(incidents: Incident[], user: User): StatCardItem[] {
-  const scoped = incidentsForRole(incidents, user);
+export function statsForRole(incidents: Incident[], user: User, teamNames: string[] = []): StatCardItem[] {
+  const scoped = incidentsForRole(incidents, user, teamNames);
   const open = scoped.filter(isOpen);
   const resolved = scoped.filter((i) => i.status === "Resolved" || i.status === "Closed");
   const inProgress = scoped.filter((i) => i.status === "In Progress");
@@ -163,31 +155,25 @@ export function statsForRole(incidents: Incident[], user: User): StatCardItem[] 
         { title: "Total reported", value: String(scoped.length), hint: "All your incidents", tone: "purple" },
       ];
     case "technician": {
-      const mineOpen = scoped.filter((i) => isAssignedToUser(i, user) && isOpen(i));
-      const mineResolved = scoped.filter((i) => isAssignedToUser(i, user) && !isOpen(i));
+      const assignedOpen = scoped.filter(isOpen);
+      const assignedResolved = scoped.filter((i) => !isOpen(i));
       return [
         {
-          title: "Assigned to me",
-          value: String(mineOpen.length),
-          hint: "Active assignments",
+          title: "Assigned to my team",
+          value: String(assignedOpen.length),
+          hint: "Active team assignments",
           tone: "blue",
         },
         {
           title: "In progress",
-          value: String(mineOpen.filter((i) => i.status === "In Progress").length),
-          hint: "You are working on these",
+          value: String(assignedOpen.filter((i) => i.status === "In Progress").length),
+          hint: "Team currently working",
           tone: "orange",
         },
         {
-          title: "Unassigned pool",
-          value: String(unassigned.length),
-          hint: "Available to pick up",
-          tone: "red",
-        },
-        {
-          title: "My completed",
-          value: String(mineResolved.length),
-          hint: "Resolved by you",
+          title: "Team completed",
+          value: String(assignedResolved.length),
+          hint: "Resolved by your team",
           tone: "green",
         },
       ];
@@ -223,7 +209,8 @@ export function statsForRole(incidents: Incident[], user: User): StatCardItem[] 
 }
 
 export function notificationsForRole(incidents: Incident[], user: User, teamNames: string[] = []): DashboardNotification[] {
-  const scoped = incidentsForRole(incidents, user);
+  const normalizedTeams = normalizeTeamNames(teamNames);
+  const scoped = incidentsForRole(incidents, user, normalizedTeams);
   const items: DashboardNotification[] = [];
 
   if (user.role === "customer") {
@@ -232,7 +219,7 @@ export function notificationsForRole(incidents: Incident[], user: User, teamName
         items.push({
           id: `${incident.id}-progress`,
           title: "Work started on your report",
-          message: `${incident.id} is being handled by ${incident.assignedTo}.`,
+          message: `${incident.referenceNumber} is being handled by ${incident.assignedTo}.`,
           tone: "info",
         });
       }
@@ -240,15 +227,23 @@ export function notificationsForRole(incidents: Incident[], user: User, teamName
         items.push({
           id: `${incident.id}-resolved`,
           title: "Incident resolved",
-          message: `${incident.id} at ${incident.location} has been marked ${incident.status.toLowerCase()}.`,
+          message: `${incident.referenceNumber} at ${incident.location} has been marked ${incident.status.toLowerCase()}.`,
           tone: "success",
+        });
+      }
+      if (incident.customerConfirmationRequired) {
+        items.push({
+          id: `${incident.id}-confirm`,
+          title: "Confirmation required",
+          message: `Please confirm whether service was truly restored for ${incident.referenceNumber}.`,
+          tone: "warning",
         });
       }
       if ((incident.priority === "High" || incident.priority === "Critical") && isOpen(incident)) {
         items.push({
           id: `${incident.id}-priority`,
           title: "High priority report",
-          message: `Your report ${incident.id} is flagged as ${incident.priority} priority.`,
+          message: `Your report ${incident.referenceNumber} is flagged as ${incident.priority} priority.`,
           tone: "warning",
         });
       }
@@ -256,7 +251,7 @@ export function notificationsForRole(incidents: Incident[], user: User, teamName
         items.push({
           id: `${incident.id}-assigned`,
           title: "Team assigned",
-          message: `${incident.assignedTo} has been assigned to ${incident.id}.`,
+          message: `${incident.assignedTo} has been assigned to ${incident.referenceNumber}.`,
           tone: "info",
         });
       }
@@ -265,12 +260,28 @@ export function notificationsForRole(incidents: Incident[], user: User, teamName
   }
 
   if (user.role === "technician") {
-    for (const incident of scoped.filter((i) => isAssignedToUser(i, user, teamNames))) {
+    for (const incident of scoped.filter((i) => isAssignedToTeam(i, normalizedTeams))) {
+      if (incident.customerConfirmedAt && incident.status === "Resolved") {
+        items.push({
+          id: `${incident.id}-customer-accepted`,
+          title: "Customer confirmed resolution",
+          message: `${incident.referenceNumber} was confirmed resolved by the customer.`,
+          tone: "success",
+        });
+      }
+      if (incident.customerDeclinedAt) {
+        items.push({
+          id: `${incident.id}-customer-declined`,
+          title: "Customer declined resolution",
+          message: `${incident.referenceNumber} was declined by the customer and needs follow-up.`,
+          tone: "warning",
+        });
+      }
       if (incident.status === "Assigned") {
         items.push({
           id: `${incident.id}-new`,
           title: "New assignment",
-          message: `${incident.id} (${incident.priority}) at ${incident.location} needs your attention.`,
+          message: `${incident.referenceNumber} (${incident.priority}) at ${incident.location} needs your attention.`,
           tone: "warning",
         });
       }
@@ -278,24 +289,31 @@ export function notificationsForRole(incidents: Incident[], user: User, teamName
         items.push({
           id: `${incident.id}-critical`,
           title: "Critical incident",
-          message: `${incident.id} requires immediate response.`,
+          message: `${incident.referenceNumber} requires immediate response.`,
           tone: "warning",
         });
       }
-    }
-    const pending = scoped.filter((i) => i.status === "Assigned" && !isAssignedToUser(i, user, teamNames));
-    if (pending.length > 0) {
-      items.push({
-        id: "pool-assigned",
-        title: "Incidents awaiting pickup",
-        message: `${pending.length} assigned incident(s) may need field coverage.`,
-        tone: "info",
-      });
     }
     return items.slice(0, 6);
   }
 
   if (user.role === "supervisor") {
+    for (const incident of scoped.filter((i) => i.customerConfirmedAt && i.status === "Resolved").slice(0, 3)) {
+      items.push({
+        id: `${incident.id}-customer-accepted`,
+        title: "Customer confirmed resolution",
+        message: `${incident.referenceNumber} has been confirmed resolved by the customer.`,
+        tone: "success",
+      });
+    }
+    for (const incident of scoped.filter((i) => i.customerDeclinedAt).slice(0, 3)) {
+      items.push({
+        id: `${incident.id}-customer-declined`,
+        title: "Customer declined resolution",
+        message: `${incident.referenceNumber} was declined by the customer and should be reassigned/followed up.`,
+        tone: "warning",
+      });
+    }
     const unassigned = scoped.filter((i) => i.assignedTo === "Unassigned" && isOpen(i));
     if (unassigned.length > 0) {
       items.push({
@@ -309,7 +327,7 @@ export function notificationsForRole(incidents: Incident[], user: User, teamName
       items.push({
         id: `${incident.id}-critical`,
         title: "Critical outage",
-        message: `${incident.id} in ${incident.district} needs supervisor oversight.`,
+        message: `${incident.referenceNumber} in ${incident.district} needs supervisor oversight.`,
         tone: "warning",
       });
     }
@@ -317,7 +335,7 @@ export function notificationsForRole(incidents: Incident[], user: User, teamName
       items.push({
         id: `${incident.id}-active`,
         title: "Field work in progress",
-        message: `${incident.assignedTo} is working on ${incident.id}.`,
+        message: `${incident.assignedTo} is working on ${incident.referenceNumber}.`,
         tone: "info",
       });
     }
@@ -325,6 +343,22 @@ export function notificationsForRole(incidents: Incident[], user: User, teamName
   }
 
   const critical = incidents.filter((i) => i.priority === "Critical" && isOpen(i));
+  for (const incident of incidents.filter((i) => i.customerConfirmedAt && i.status === "Resolved").slice(0, 3)) {
+    items.push({
+      id: `${incident.id}-customer-accepted`,
+      title: "Customer confirmed resolution",
+      message: `${incident.referenceNumber} was accepted by the customer as resolved.`,
+      tone: "success",
+    });
+  }
+  for (const incident of incidents.filter((i) => i.customerDeclinedAt).slice(0, 3)) {
+    items.push({
+      id: `${incident.id}-customer-declined`,
+      title: "Customer declined resolution",
+      message: `${incident.referenceNumber} was declined by the customer and needs operational follow-up.`,
+      tone: "warning",
+    });
+  }
   if (critical.length > 0) {
     items.push({
       id: "admin-critical",
@@ -346,7 +380,7 @@ export function notificationsForRole(incidents: Incident[], user: User, teamName
     items.push({
       id: `${incident.id}-feed`,
       title: `Update: ${incident.status}`,
-      message: `${incident.id} — ${incident.type} (${incident.district}).`,
+      message: `${incident.referenceNumber} — ${incident.type} (${incident.district}).`,
       tone: "info",
     });
   }
@@ -365,7 +399,7 @@ export function quickActionsForRole(role: UserRole, permissions?: string[]) {
     "/reports": "Overall reports",
   };
 
-  const candidates = [
+  const defaultCandidates = [
     { to: "/reports", label: labels["/reports"], permission: "reports.overall.generate" },
     { to: "/analytics", label: labels["/analytics"], permission: "reports.operational.generate" },
     { to: "/predictive", label: labels["/predictive"], permission: "reports.operational.generate" },
@@ -375,7 +409,14 @@ export function quickActionsForRole(role: UserRole, permissions?: string[]) {
     { to: "/users", label: labels["/users"], permission: "users.manage" },
     { to: "/knowledge", label: labels["/knowledge"], permission: "knowledge.read" },
   ];
+  const technicianCandidates = [
+    { to: "/incidents", label: labels["/incidents"], permission: "incident.track" },
+    { to: "/resources", label: labels["/resources"], permission: "teams.manage" },
+    { to: "/map", label: labels["/map"], permission: "dashboard.view" },
+    { to: "/knowledge", label: labels["/knowledge"], permission: "knowledge.read" },
+  ];
 
+  const candidates = role === "technician" ? technicianCandidates : defaultCandidates;
   return candidates
     .filter((item) => hasPermission(permissions, item.permission))
     .slice(0, 4)

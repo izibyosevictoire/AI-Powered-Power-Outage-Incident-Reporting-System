@@ -15,9 +15,10 @@ import { ListPagination } from "../components/common/ListPagination";
 import { PageHeader } from "../components/common/PageHeader";
 import { SurfaceCard } from "../components/common/SurfaceCard";
 import { usePagination } from "../hooks/usePagination";
+import { btnPrimaryBlock, chartColors, chartPrimary, chartPrimaryDark, selectionActive, selectionInactive } from "../lib/brandConfig";
 import { getAiClassificationApi, saveClassificationOverrideApi, type ClassificationQueueItem } from "../lib/operationsApi";
 
-const COLORS = ["#2563eb", "#f59e0b", "#ef4444", "#8b5cf6", "#3b82f6", "#10b981", "#14b8a6"];
+const COLORS = [...chartColors];
 
 export function AIClassificationPage() {
   const [queue, setQueue] = useState<ClassificationQueueItem[]>([]);
@@ -77,7 +78,7 @@ export function AIClassificationPage() {
                 type="button"
                 onClick={() => setSelectedIncident(incident.id)}
                 className={`w-full rounded-lg border p-4 text-left transition-colors ${
-                  selectedIncident === incident.id ? "border-blue-300 bg-blue-50" : "border-gray-200 hover:bg-gray-50"
+                  selectedIncident === incident.id ? selectionActive : selectionInactive
                 }`}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -127,7 +128,7 @@ export function AIClassificationPage() {
                 <span>{(active.confidence * 100).toFixed(0)}%</span>
               </div>
               <div className="mt-2 h-2 rounded-full bg-gray-200">
-                <div className="h-full rounded-full bg-blue-500" style={{ width: `${active.confidence * 100}%` }} />
+                <div className="h-full rounded-full bg-[#005BAA]" style={{ width: `${active.confidence * 100}%` }} />
               </div>
             </div>
 
@@ -168,7 +169,7 @@ export function AIClassificationPage() {
                     setSaving(false);
                   }
                 }}
-                className="w-full rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-70"
+                className={btnPrimaryBlock}
               >
                 {saving ? "Saving..." : "Save Classification Decision"}
               </button>
@@ -202,8 +203,8 @@ export function AIClassificationPage() {
                 <XAxis dataKey="week" tickLine={false} axisLine={false} />
                 <YAxis tickLine={false} axisLine={false} />
                 <Tooltip />
-                <Bar dataKey="precision" fill="#2563eb" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="recall" fill="#60a5fa" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="precision" fill={chartPrimary} radius={[4, 4, 0, 0]} />
+                <Bar dataKey="recall" fill={chartPrimaryDark} radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>

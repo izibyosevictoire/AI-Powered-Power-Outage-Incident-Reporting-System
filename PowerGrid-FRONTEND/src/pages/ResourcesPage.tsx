@@ -26,6 +26,7 @@ import {
 } from "../lib/operationsApi";
 import { downloadBrandedPdf } from "../lib/pdfExport";
 import { RWANDA_DISTRICTS } from "../lib/rwandaMap";
+import { btnPrimarySm } from "../lib/brandConfig";
 
 type Tab = "dispatch" | "teams" | "history";
 type TeamRow = ResourcesPayload["teams"][number];
@@ -49,7 +50,7 @@ function isReady(t: TechnicianRow) {
 }
 
 function statusColor(status: string) {
-  if (status === "Available") return "bg-blue-100 text-blue-700";
+  if (status === "Available") return "bg-[#EAF3FC] text-[#003F7D]";
   if (status === "Assigned") return "bg-amber-100 text-amber-700";
   return "bg-gray-100 text-gray-700";
 }
@@ -57,7 +58,7 @@ function statusColor(status: string) {
 function priorityTone(priority: string) {
   if (priority === "Critical") return "bg-red-100 text-red-700";
   if (priority === "High") return "bg-orange-100 text-orange-700";
-  return "bg-blue-100 text-blue-700";
+  return "bg-[#EAF3FC] text-[#003F7D]";
 }
 
 export function ResourcesPage() {
@@ -241,7 +242,7 @@ export function ResourcesPage() {
   if (loading) {
     return (
       <div className="flex min-h-[40vh] items-center justify-center text-sm text-gray-600">
-        <Loader2 className="mr-2 h-5 w-5 animate-spin text-blue-600" />
+        <Loader2 className="mr-2 h-5 w-5 animate-spin text-[#005BAA]" />
         Loading…
       </div>
     );
@@ -351,18 +352,18 @@ export function ResourcesPage() {
             ) : (
               <div className="space-y-4">
                 {recommendationLoading ? (
-                  <div className="flex items-center gap-2 rounded-lg bg-blue-50 px-3 py-2 text-sm text-blue-800">
+                  <div className="flex items-center gap-2 rounded-lg bg-[#EAF3FC] px-3 py-2 text-sm text-[#003F7D]">
                     <Loader2 className="h-4 w-4 animate-spin" />
                     Finding nearest crew…
                   </div>
                 ) : recommendation ? (
-                  <div className="rounded-lg border border-blue-200 bg-blue-50 p-3">
+                  <div className="rounded-lg border border-blue-100 bg-[#EAF3FC] p-3">
                     <div className="flex items-start gap-2">
-                      <Sparkles className="mt-0.5 h-4 w-4 text-blue-700" />
+                      <Sparkles className="mt-0.5 h-4 w-4 text-[#005BAA]" />
                       <div className="min-w-0 flex-1">
-                        <p className="text-xs font-medium text-blue-700">AI pick · {recommendation.confidenceScore}% match</p>
-                        <p className="font-semibold text-blue-900">{recommendation.recommendedTeamName}</p>
-                        <p className="text-xs text-blue-800">
+                        <p className="text-xs font-medium text-[#005BAA]">AI pick · {recommendation.confidenceScore}% match</p>
+                        <p className="font-semibold text-[#003F7D]">{recommendation.recommendedTeamName}</p>
+                        <p className="text-xs text-[#003F7D]">
                           ETA ~{recommendation.etaMinutes} min · ~{recommendation.distanceKm} km
                         </p>
                         <button
@@ -372,7 +373,7 @@ export function ResourcesPage() {
                             setTeamId(recommendation.recommendedTeamId);
                             void dispatch(recommendation.recommendedTeamId);
                           }}
-                          className="mt-2 rounded-md bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
+                          className={`mt-2 ${btnPrimarySm}`}
                         >
                           Assign AI pick
                         </button>
@@ -607,7 +608,7 @@ export function ResourcesPage() {
                       {entry.id} · ETA {entry.eta} · {entry.time}
                     </p>
                   </div>
-                  <span className="rounded bg-blue-100 px-2 py-0.5 text-[10px] font-medium text-blue-700">{entry.status}</span>
+                  <span className="rounded bg-[#EAF3FC] px-2 py-0.5 text-[10px] font-medium text-[#003F7D]">{entry.status}</span>
                 </div>
               ))}
               <ListPagination

@@ -1,4 +1,5 @@
 import { Link } from "react-router";
+import { incidentDetailPath, incidentLabel } from "../../lib/incidentPaths";
 import {
   AlertTriangle,
   Bell,
@@ -128,10 +129,10 @@ export function CustomerDashboardView({
           ) : (
             <div className="max-h-[16rem] space-y-2 overflow-y-auto pr-0.5 sm:max-h-[18rem]">
               {incidents.slice(0, 5).map((incident) => (
-                <Link key={incident.id} to={`/incidents/${incident.id}`} className="block">
+                <Link key={incident.id} to={incidentDetailPath(incident, "customer")} className="block">
                   <LandingCard className="!p-3 transition-all hover:!-translate-y-0.5 sm:!p-3.5">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <p className="text-xs font-semibold text-[#003F7D] sm:text-[13px]">{incident.id}</p>
+                      <p className="text-xs font-semibold text-[#003F7D] sm:text-[13px]">{incidentLabel(incident)}</p>
                       <span className={`rounded-full px-1.5 py-0.5 text-[9px] font-semibold sm:text-[10px] ${statusPill(incident.priority)}`}>
                         {incident.priority}
                       </span>

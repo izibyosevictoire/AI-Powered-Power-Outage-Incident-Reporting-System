@@ -19,6 +19,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.time.LocalTime;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -29,6 +32,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.UUID;
 
 @Service
 public class OperationsService {
@@ -129,8 +133,7 @@ public class OperationsService {
         String content = request.getOrDefault("content", "");
         String now = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"));
 
-        Incident incident = incidentRepository.findByReferenceNumber(incidentReference)
-                .orElseThrow(() -> new IllegalArgumentException("Incident not found: " + incidentReference));
+        Incident incident = resolveIncidentByKey(incidentReference);
 
         List<Map<String, String>> registeredUsers = listRegisteredUsers();
         List<String> recipients = resolveRecipientEmails(recipientTarget, incident, registeredUsers);
@@ -212,18 +215,54 @@ public class OperationsService {
         return response;
     }
 
-    public Map<String, Object> getOverallReportsData() {
+    public Map<String, Object> getOverallReportsData(String startDate, String endDate) {
         List<Incident> incidents = incidentRepository.findAll();
+        DateRange range = parseDateRange(startDate, endDate);
+        List<Incident> filteredIncidents = incidents.stream()
+                .filter(incident -> isWithinRange(incident, range))
+                .toList();
         List<Map<String, String>> users = listRegisteredUsers();
 
         Map<String, Object> response = new LinkedHashMap<>();
-        response.put("generatedAt", java.time.OffsetDateTime.now(java.time.ZoneOffset.UTC).toString());
-        response.put("incidents", buildIncidentsReportSection(incidents));
-        response.put("operations", buildOperationsReportSection(incidents));
-        response.put("technicians", buildTechniciansReportSection(incidents, users));
-        response.put("regions", buildRegionsReportSection(incidents));
+        response.put("generatedAt", OffsetDateTime.now(ZoneOffset.UTC).toString());
+        response.put("dateRange", Map.of(
+                "startDate", range.start().toString(),
+                "endDate", range.end().toString()
+        ));
+        response.put("incidents", buildIncidentsReportSection(filteredIncidents));
+        response.put("operations", buildOperationsReportSection(filteredIncidents));
+        response.put("technicians", buildTechniciansReportSection(filteredIncidents, users));
+        response.put("regions", buildRegionsReportSection(filteredIncidents));
         return response;
     }
+
+    private DateRange parseDateRange(String startDate, String endDate) {
+        LocalDate today = LocalDate.now(ZoneOffset.UTC);
+        LocalDate defaultStart = today.minusDays(29);
+        LocalDate parsedStart = parseDate(startDate, defaultStart, "startDate");
+        LocalDate parsedEnd = parseDate(endDate, today, "endDate");
+        if (parsedEnd.isBefore(parsedStart)) {
+            throw new IllegalArgumentException("endDate must be on or after startDate.");
+        }
+        return new DateRange(parsedStart, parsedEnd);
+    }
+
+    private LocalDate parseDate(String raw, LocalDate fallback, String fieldName) {
+        if (raw == null || raw.isBlank()) return fallback;
+        try {
+            return LocalDate.parse(raw.trim());
+        } catch (Exception ex) {
+            throw new IllegalArgumentException(fieldName + " must use yyyy-MM-dd format.");
+        }
+    }
+
+    private boolean isWithinRange(Incident incident, DateRange range) {
+        if (incident.getOccurredAt() == null) return false;
+        LocalDate occurredDate = incident.getOccurredAt().atZoneSameInstant(ZoneOffset.UTC).toLocalDate();
+        return !occurredDate.isBefore(range.start()) && !occurredDate.isAfter(range.end());
+    }
+
+    private record DateRange(LocalDate start, LocalDate end) {}
 
     private Map<String, Object> buildIncidentsReportSection(List<Incident> incidents) {
         long total = incidents.size();
@@ -1242,6 +1281,30 @@ public class OperationsService {
         row.put("district", incident.getDistrict());
         row.put("occurredAt", incident.getOccurredAt() == null ? null : incident.getOccurredAt().toString());
         return row;
+    }
+
+    private Incident resolveIncidentByKey(String referenceKey) {
+        if (referenceKey == null || referenceKey.isBlank()) {
+            throw new IllegalArgumentException("Incident reference is required.");
+        }
+        String trimmed = referenceKey.trim();
+        try {
+            UUID id = UUID.fromString(trimmed);
+            return incidentRepository.findById(id)
+                    .orElseThrow(() -> new IllegalArgumentException("Incident not found: " + trimmed));
+        } catch (IllegalArgumentException ignored) {
+            // Not a UUID — resolve by customer reference (INC-n).
+        }
+        List<Incident> matches = incidentRepository.findAllByReferenceNumber(trimmed);
+        if (matches.size() == 1) {
+            return matches.get(0);
+        }
+        if (matches.isEmpty()) {
+            throw new IllegalArgumentException("Incident not found: " + trimmed);
+        }
+        throw new IllegalArgumentException(
+                "Multiple incidents use reference " + trimmed + ". Select the incident from the list."
+        );
     }
 
     private String toTitleCase(String value) {

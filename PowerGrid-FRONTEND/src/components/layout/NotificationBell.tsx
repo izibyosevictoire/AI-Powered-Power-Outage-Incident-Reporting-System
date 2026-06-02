@@ -3,8 +3,9 @@ import { Link } from "react-router";
 import { Bell, CheckCheck, Loader2 } from "lucide-react";
 import { useAuth } from "../../hooks/useAuth";
 import { useNotifications } from "../../hooks/useNotifications";
+import { ListPagination } from "../common/ListPagination";
+import { usePagination } from "../../hooks/usePagination";
 import {
-  notificationBellFooterPath,
   notificationBellSubtitle,
   type AppNotification,
 } from "../../lib/appNotifications";
@@ -21,20 +22,13 @@ function toneDot(tone: AppNotification["tone"]) {
   return "bg-[#005BAA]";
 }
 
-const footerLabel: Record<string, string> = {
-  "/incidents": "View my incidents",
-  "/resources": "Open dispatch & resources",
-  "/reports": "Open overall reports",
-  "/dashboard": "Open dashboard",
-};
-
 export function NotificationBell() {
   const { user } = useAuth();
   const { items, unreadCount, loading, readIds, markRead, markAllRead } = useNotifications();
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
-  const footerPath = user ? notificationBellFooterPath(user.role) : "/dashboard";
   const panelSubtitle = user ? notificationBellSubtitle(user.role) : "Alerts";
+  const pagination = usePagination(items, 6);
 
   useEffect(() => {
     if (!open) return;
@@ -102,7 +96,7 @@ export function NotificationBell() {
               <p className="px-4 py-8 text-center text-xs text-gray-500">No alerts right now. Check back after activity on your account.</p>
             ) : (
               <ul className="divide-y divide-blue-50 p-2">
-                {items.map((item) => {
+                {pagination.paginatedItems.map((item) => {
                   const unread = !readIds.has(item.id);
                   const content = (
                     <div
@@ -144,14 +138,15 @@ export function NotificationBell() {
             )}
           </div>
 
-          <div className="border-t border-blue-100 px-3 py-2 text-center">
-            <Link
-              to={footerPath}
-              onClick={() => setOpen(false)}
-              className="text-[11px] font-semibold text-[#005BAA] hover:underline"
-            >
-              {footerLabel[footerPath] ?? "Open dashboard"}
-            </Link>
+          <div className="border-t border-blue-100 bg-[#F8FBFF] px-3 py-2">
+            <ListPagination
+              compact
+              page={pagination.page}
+              totalPages={pagination.totalPages}
+              totalItems={pagination.totalItems}
+              pageSize={pagination.pageSize}
+              onPageChange={pagination.setPage}
+            />
           </div>
         </div>
       ) : null}

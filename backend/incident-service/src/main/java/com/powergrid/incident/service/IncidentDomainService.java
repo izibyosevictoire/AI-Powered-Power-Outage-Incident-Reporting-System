@@ -10,6 +10,7 @@ import com.powergrid.incident.model.IncidentStatus;
 import com.powergrid.incident.repository.IncidentRepository;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
@@ -18,11 +19,11 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Comparator;
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -53,13 +54,13 @@ public class IncidentDomainService {
 
     public List<Incident> listAll(String requesterEmail, String requesterRole) {
         List<Incident> incidents = incidentRepository.findAll().stream()
-                .sorted(Comparator.comparing(Incident::getReferenceNumber).reversed())
+                .sorted(Comparator.comparing(Incident::getOccurredAt).reversed())
                 .toList();
         return incidentAccessService.filterForRequester(incidents, requesterEmail, requesterRole);
     }
 
     public Incident getByReference(String referenceNumber, String requesterEmail, String requesterRole) {
-        Incident incident = findByReference(referenceNumber);
+        Incident incident = resolveIncident(referenceNumber, requesterEmail, requesterRole);
         incidentAccessService.ensureCanViewIncident(incident, requesterEmail, requesterRole);
         return incident;
     }
@@ -68,12 +69,14 @@ public class IncidentDomainService {
         return create(request, List.of());
     }
 
+    @Transactional
     public Incident create(CreateIncidentRequest request, List<MultipartFile> attachments) {
         validateDescription(request.getDescription());
         requireAttachments(attachments);
 
         Incident incident = new Incident();
-        String reference = generateReferenceNumber();
+        String reporterEmail = trimOptionalLowercase(request.getReporterEmail());
+        String reference = generateReferenceNumber(reporterEmail);
         incident.setReferenceNumber(reference);
         incident.setIncidentType(request.getIncidentType().trim());
         incident.setLocation(request.getLocation().trim());
@@ -82,7 +85,7 @@ public class IncidentDomainService {
         incident.setOccurredAt(request.getOccurredAt());
         incident.setAffectedCustomers(request.getAffectedCustomers());
         incident.setReporterName(trimOptional(request.getReporterName()));
-        incident.setReporterEmail(trimOptionalLowercase(request.getReporterEmail()));
+        incident.setReporterEmail(reporterEmail);
         applyCoordinates(incident, request.getLatitude(), request.getLongitude());
         incident.setPriority(derivePriority(request.getAffectedCustomers(), request.getIncidentType()));
         incident.setStatus(IncidentStatus.REPORTED);
@@ -93,13 +96,62 @@ public class IncidentDomainService {
 
     public Incident updateStatus(String referenceNumber, UpdateIncidentStatusRequest request, String requesterRole) {
         incidentAccessService.ensureCanUpdateStatus(requesterRole);
-        Incident incident = findByReference(referenceNumber);
-        incident.setStatus(request.getStatus());
+        if (request.getStatus() == IncidentStatus.CLOSED) {
+            throw new IllegalArgumentException("Closed status requires customer confirmation.");
+        }
+        Incident incident = resolveIncident(referenceNumber, null, requesterRole);
+        if (incident.isCustomerConfirmationRequired()) {
+            throw new IllegalArgumentException("Customer confirmation is pending. Wait for customer allow or decline first.");
+        }
+        if (request.getStatus() == IncidentStatus.RESOLVED) {
+            if (incident.getStatus() == IncidentStatus.RESOLVED || incident.getStatus() == IncidentStatus.CLOSED) {
+                throw new IllegalArgumentException("This incident is already resolved.");
+            }
+            incident.setStatusBeforeConfirmation(incident.getStatus());
+            incident.setCustomerConfirmationRequired(true);
+            incident.setCustomerConfirmedAt(null);
+            incident.setCustomerDeclinedAt(null);
+        } else {
+            incident.setStatus(request.getStatus());
+            incident.setCustomerConfirmationRequired(false);
+            incident.setCustomerConfirmedAt(null);
+            incident.setCustomerDeclinedAt(null);
+            incident.setStatusBeforeConfirmation(null);
+        }
+        return incidentRepository.save(incident);
+    }
+
+    public Incident confirmResolution(String referenceNumber, String requesterEmail, String requesterRole) {
+        Incident incident = resolveIncident(referenceNumber, requesterEmail, requesterRole);
+        incidentAccessService.ensureCanConfirmResolution(incident, requesterEmail, requesterRole);
+        if (!incident.isCustomerConfirmationRequired()) {
+            throw new IllegalArgumentException("This incident is not waiting for customer confirmation.");
+        }
+        incident.setCustomerConfirmationRequired(false);
+        incident.setCustomerConfirmedAt(OffsetDateTime.now(ZoneOffset.UTC));
+        incident.setCustomerDeclinedAt(null);
+        incident.setStatus(IncidentStatus.RESOLVED);
+        incident.setStatusBeforeConfirmation(null);
+        return incidentRepository.save(incident);
+    }
+
+    public Incident declineResolution(String referenceNumber, String requesterEmail, String requesterRole) {
+        Incident incident = resolveIncident(referenceNumber, requesterEmail, requesterRole);
+        incidentAccessService.ensureCanConfirmResolution(incident, requesterEmail, requesterRole);
+        if (!incident.isCustomerConfirmationRequired()) {
+            throw new IllegalArgumentException("This incident is not waiting for customer confirmation.");
+        }
+        IncidentStatus fallback = incident.getStatusBeforeConfirmation() == null ? IncidentStatus.IN_PROGRESS : incident.getStatusBeforeConfirmation();
+        incident.setStatus(fallback);
+        incident.setCustomerConfirmationRequired(false);
+        incident.setCustomerConfirmedAt(null);
+        incident.setCustomerDeclinedAt(OffsetDateTime.now(ZoneOffset.UTC));
+        incident.setStatusBeforeConfirmation(null);
         return incidentRepository.save(incident);
     }
 
     public Incident assignTeam(String referenceNumber, AssignIncidentRequest request) {
-        Incident incident = findByReference(referenceNumber);
+        Incident incident = resolveIncident(referenceNumber, null, null);
         incident.setAssignedTeam(request.getTeamName().trim());
         if (incident.getStatus() == IncidentStatus.REPORTED || incident.getStatus() == IncidentStatus.VERIFIED) {
             incident.setStatus(IncidentStatus.ASSIGNED);
@@ -108,7 +160,7 @@ public class IncidentDomainService {
     }
 
     public Incident deleteAttachment(String referenceNumber, String filename) {
-        Incident incident = findByReference(referenceNumber);
+        Incident incident = resolveIncident(referenceNumber, null, null);
         String safeFilename = filename == null ? "" : filename.trim();
         if (safeFilename.isBlank()) {
             throw new IllegalArgumentException("Attachment filename is required.");
@@ -132,9 +184,42 @@ public class IncidentDomainService {
         return incidentRepository.save(incident);
     }
 
-    private Incident findByReference(String referenceNumber) {
-        return incidentRepository.findByReferenceNumber(referenceNumber)
-                .orElseThrow(() -> new IllegalArgumentException("Incident not found: " + referenceNumber));
+    private Incident resolveIncident(String referenceKey, String requesterEmail, String requesterRole) {
+        if (referenceKey == null || referenceKey.isBlank()) {
+            throw new IllegalArgumentException("Incident reference is required.");
+        }
+        String trimmed = referenceKey.trim();
+
+        Optional<Incident> byUuid = tryFindByUuid(trimmed);
+        if (byUuid.isPresent()) {
+            return byUuid.get();
+        }
+
+        String normalizedEmail = trimOptionalLowercase(requesterEmail);
+        if (incidentAccessService.isCustomer(requesterRole) && normalizedEmail != null) {
+            return incidentRepository.findByReferenceNumberAndReporterEmailIgnoreCase(trimmed, normalizedEmail)
+                    .orElseThrow(() -> new IllegalArgumentException("Incident not found: " + trimmed));
+        }
+
+        List<Incident> matches = incidentRepository.findAllByReferenceNumber(trimmed);
+        if (matches.size() == 1) {
+            return matches.get(0);
+        }
+        if (matches.isEmpty()) {
+            throw new IllegalArgumentException("Incident not found: " + trimmed);
+        }
+        throw new IllegalArgumentException(
+                "Multiple incidents use reference " + trimmed + ". Open the incident from your incidents list."
+        );
+    }
+
+    private Optional<Incident> tryFindByUuid(String value) {
+        try {
+            UUID id = UUID.fromString(value);
+            return incidentRepository.findById(id);
+        } catch (IllegalArgumentException ex) {
+            return Optional.empty();
+        }
     }
 
     private List<String> storeAttachments(String referenceNumber, List<MultipartFile> attachments) {
@@ -217,10 +302,12 @@ public class IncidentDomainService {
         return IncidentPriority.LOW;
     }
 
-    private String generateReferenceNumber() {
-        String datePart = OffsetDateTime.now(ZoneOffset.UTC).format(DateTimeFormatter.ofPattern("yyyyMMdd"));
-        int suffix = (int) (Math.random() * 9000) + 1000;
-        return "INC-" + datePart + "-" + suffix;
+    private String generateReferenceNumber(String reporterEmail) {
+        if (reporterEmail == null || reporterEmail.isBlank()) {
+            return "INC-" + (incidentRepository.count() + 1);
+        }
+        long existingReports = incidentRepository.countByReporterEmailIgnoreCase(reporterEmail);
+        return "INC-" + (existingReports + 1);
     }
 
     private String trimOptional(String value) {

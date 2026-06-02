@@ -5,11 +5,13 @@ import { StatCard } from "../components/common/StatCard";
 import { SurfaceCard } from "../components/common/SurfaceCard";
 import { usePagination } from "../hooks/usePagination";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { btnPrimary, btnPrimaryCompact, presetButtonClass, presetCustomBadgeClass, tabButtonClass, chartPrimary } from "../lib/brandConfig";
 import { downloadCsv } from "../lib/csvExport";
 import { downloadBrandedPdf } from "../lib/pdfExport";
 import { getOverallReportsApi, type OverallReportsPayload, type ReportSection } from "../lib/operationsApi";
 
 type ReportTab = "incidents" | "operations" | "technicians" | "regions";
+type TimelinePreset = "last7" | "last30" | "thisMonth" | "custom";
 
 const TABS: { id: ReportTab; label: string }[] = [
   { id: "incidents", label: "Incidents Reported" },
@@ -21,6 +23,10 @@ const TABS: { id: ReportTab; label: string }[] = [
 function formatGeneratedAt(value: string) {
   const parsed = new Date(value);
   return Number.isNaN(parsed.getTime()) ? value : parsed.toLocaleString();
+}
+
+function toInputDate(value: Date) {
+  return value.toISOString().slice(0, 10);
 }
 
 function breakdownToLines(title: string, rows: { name: string; value: number }[] = []) {
@@ -91,7 +97,7 @@ function BreakdownChart({ title, data }: { title: string; data: { name: string; 
             <XAxis dataKey="name" tick={{ fill: "#6b7280", fontSize: 11 }} axisLine={false} tickLine={false} />
             <YAxis tick={{ fill: "#6b7280", fontSize: 12 }} axisLine={false} tickLine={false} allowDecimals={false} />
             <Tooltip />
-            <Bar dataKey="value" fill="#2563eb" radius={[4, 4, 0, 0]} name="Count" />
+            <Bar dataKey="value" fill={chartPrimary} radius={[4, 4, 0, 0]} name="Count" />
           </BarChart>
         </ResponsiveContainer>
       </div>
@@ -154,30 +160,60 @@ function RecordsTable({
 }
 
 export function ReportsPage() {
+  const today = new Date();
+  const defaultEnd = toInputDate(today);
+  const defaultStartDate = new Date(today);
+  defaultStartDate.setDate(defaultStartDate.getDate() - 29);
+  const defaultStart = toInputDate(defaultStartDate);
+
   const [data, setData] = useState<OverallReportsPayload | null>(null);
   const [tab, setTab] = useState<ReportTab>("incidents");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
+  const [startDate, setStartDate] = useState(defaultStart);
+  const [endDate, setEndDate] = useState(defaultEnd);
+  const [preset, setPreset] = useState<TimelinePreset>("last30");
+
+  async function loadReports(fromDate: string, toDate: string) {
+    try {
+      setLoading(true);
+      setError("");
+      const payload = await getOverallReportsApi({ startDate: fromDate, endDate: toDate });
+      setData(payload);
+    } catch (loadError) {
+      setError(loadError instanceof Error ? loadError.message : "Unable to load reports.");
+    } finally {
+      setLoading(false);
+    }
+  }
 
   useEffect(() => {
-    let mounted = true;
-    (async () => {
-      try {
-        setLoading(true);
-        setError("");
-        const payload = await getOverallReportsApi();
-        if (mounted) setData(payload);
-      } catch (loadError) {
-        if (mounted) setError(loadError instanceof Error ? loadError.message : "Unable to load reports.");
-      } finally {
-        if (mounted) setLoading(false);
-      }
-    })();
-    return () => {
-      mounted = false;
-    };
+    void loadReports(startDate, endDate);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  function applyPreset(nextPreset: Exclude<TimelinePreset, "custom">) {
+    const now = new Date();
+    const end = toInputDate(now);
+    let start = end;
+    if (nextPreset === "last7") {
+      const date = new Date(now);
+      date.setDate(date.getDate() - 6);
+      start = toInputDate(date);
+    } else if (nextPreset === "last30") {
+      const date = new Date(now);
+      date.setDate(date.getDate() - 29);
+      start = toInputDate(date);
+    } else if (nextPreset === "thisMonth") {
+      const date = new Date(now.getFullYear(), now.getMonth(), 1);
+      start = toInputDate(date);
+    }
+    setPreset(nextPreset);
+    setStartDate(start);
+    setEndDate(end);
+    void loadReports(start, end);
+  }
 
   const activeSection = useMemo(() => {
     if (!data) return null;
@@ -192,7 +228,7 @@ export function ReportsPage() {
     try {
       setExporting(true);
       await downloadBrandedPdf(`${tab}-report.pdf`, activeSection.title, sectionToPdfLines(activeSection), {
-        reportSubtitle: `${activeSection.summary} · Generated ${formatGeneratedAt(data.generatedAt)}`,
+        reportSubtitle: `${activeSection.summary} · ${startDate} to ${endDate} · Generated ${formatGeneratedAt(data.generatedAt)}`,
       });
     } catch (exportError) {
       alert(exportError instanceof Error ? exportError.message : "Unable to export PDF.");
@@ -207,6 +243,7 @@ export function ReportsPage() {
       setExporting(true);
       const lines = [
         `Overall PowerGrid Report`,
+        `Timeline: ${startDate} to ${endDate}`,
         `Generated: ${formatGeneratedAt(data.generatedAt)}`,
         "",
         ...sectionToPdfLines(data.incidents),
@@ -218,7 +255,7 @@ export function ReportsPage() {
         ...sectionToPdfLines(data.regions),
       ];
       await downloadBrandedPdf("overall-report.pdf", "Overall Administrator Report", lines, {
-        reportSubtitle: "Incidents, operations, technicians, and regional/category analysis",
+        reportSubtitle: `Incidents, operations, technicians, and regional/category analysis (${startDate} to ${endDate})`,
       });
     } catch (exportError) {
       alert(exportError instanceof Error ? exportError.message : "Unable to export full report.");
@@ -316,7 +353,7 @@ export function ReportsPage() {
               type="button"
               onClick={() => void exportFullPdf()}
               disabled={exporting || !data}
-              className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
+              className={btnPrimary}
             >
               Export Full Report (PDF)
             </button>
@@ -324,8 +361,76 @@ export function ReportsPage() {
         }
       />
 
+      <SurfaceCard title="Timeline Filter" subtitle="Generate reports for a specific date range.">
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="flex flex-col gap-1 text-sm text-gray-700">
+            <span className="text-xs font-medium text-gray-500">Start date</span>
+            <input
+              type="date"
+              value={startDate}
+              onChange={(event) => {
+                setPreset("custom");
+                setStartDate(event.target.value);
+              }}
+              className="h-10 rounded-lg border border-gray-300 px-3 text-sm"
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-sm text-gray-700">
+            <span className="text-xs font-medium text-gray-500">End date</span>
+            <input
+              type="date"
+              value={endDate}
+              onChange={(event) => {
+                setPreset("custom");
+                setEndDate(event.target.value);
+              }}
+              className="h-10 rounded-lg border border-gray-300 px-3 text-sm"
+            />
+          </label>
+          <button
+            type="button"
+            onClick={() => void loadReports(startDate, endDate)}
+            disabled={loading || !startDate || !endDate}
+            className={btnPrimaryCompact}
+          >
+            {loading ? "Loading..." : "Apply timeline"}
+          </button>
+        </div>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => applyPreset("last7")}
+            className={presetButtonClass(preset === "last7")}
+          >
+            Last 7 days
+          </button>
+          <button
+            type="button"
+            onClick={() => applyPreset("last30")}
+            className={presetButtonClass(preset === "last30")}
+          >
+            Last 30 days
+          </button>
+          <button
+            type="button"
+            onClick={() => applyPreset("thisMonth")}
+            className={presetButtonClass(preset === "thisMonth")}
+          >
+            This month
+          </button>
+          <span
+            className={presetCustomBadgeClass(preset === "custom")}
+          >
+            Custom
+          </span>
+        </div>
+      </SurfaceCard>
+
       {data ? (
-        <p className="text-xs text-gray-500">Last generated: {formatGeneratedAt(data.generatedAt)}</p>
+        <p className="text-xs text-gray-500">
+          Last generated: {formatGeneratedAt(data.generatedAt)}
+          {data.dateRange ? ` · Timeline: ${data.dateRange.startDate} to ${data.dateRange.endDate}` : ""}
+        </p>
       ) : null}
       {error ? <p className="text-sm font-medium text-red-600">{error}</p> : null}
       {loading ? <p className="text-sm text-gray-600">Loading report data...</p> : null}
@@ -336,9 +441,7 @@ export function ReportsPage() {
             key={item.id}
             type="button"
             onClick={() => setTab(item.id)}
-            className={`rounded-lg px-4 py-2 text-sm font-medium ${
-              tab === item.id ? "bg-blue-600 text-white" : "border border-gray-300 bg-white text-gray-700 hover:bg-gray-50"
-            }`}
+            className={tabButtonClass(tab === item.id)}
           >
             {item.label}
           </button>

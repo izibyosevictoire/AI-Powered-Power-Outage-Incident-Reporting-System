@@ -15,6 +15,7 @@ import { SurfaceCard } from "../components/common/SurfaceCard";
 import { usePagination } from "../hooks/usePagination";
 import { downloadBrandedPdf } from "../lib/pdfExport";
 import { getAiModelStatusApi, getAssistantSummaryApi, getPredictiveApi } from "../lib/operationsApi";
+import { btnPrimaryBlock, chartPrimary, chartWarning } from "../lib/brandConfig";
 
 export function PredictiveAnalyticsPage() {
   const [forecastData, setForecastData] = useState<{ period: string; historical: number | null; predicted: number | null }[]>([]);
@@ -174,8 +175,8 @@ export function PredictiveAnalyticsPage() {
                 <YAxis tickLine={false} axisLine={false} />
                 <Tooltip />
                 <Legend />
-                <Line type="monotone" dataKey="historical" stroke="#2563eb" strokeWidth={2} name="Historical" />
-                <Line type="monotone" dataKey="predicted" stroke="#f59e0b" strokeWidth={2} strokeDasharray="5 5" name="Predicted" />
+                <Line type="monotone" dataKey="historical" stroke={chartPrimary} strokeWidth={2} name="Historical" />
+                <Line type="monotone" dataKey="predicted" stroke={chartWarning} strokeWidth={2} strokeDasharray="5 5" name="Predicted" />
               </LineChart>
             </ResponsiveContainer>
           </div>
@@ -207,7 +208,7 @@ export function PredictiveAnalyticsPage() {
                 <option value="High Demand">High Demand</option>
               </select>
             </div>
-            <button disabled className="w-full rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-70">
+            <button disabled className={btnPrimaryBlock}>
               Forecast Auto-Recalculated
             </button>
             <button
@@ -235,7 +236,7 @@ export function PredictiveAnalyticsPage() {
           {assistantRecommendations.length > 0 ? (
             <div className="mt-3 space-y-2">
               {recommendationsPagination.paginatedItems.map((item) => (
-                <p key={item} className="rounded-lg border border-blue-100 bg-blue-50 px-3 py-2 text-xs text-blue-800">
+                <p key={item} className="rounded-lg border border-blue-100 bg-[#EAF3FC] px-3 py-2 text-xs text-[#003F7D]">
                   {item}
                 </p>
               ))}
@@ -262,7 +263,7 @@ export function PredictiveAnalyticsPage() {
                         ? "bg-red-100 text-red-700"
                         : area.risk === "Medium"
                           ? "bg-amber-100 text-amber-700"
-                          : "bg-blue-100 text-blue-700"
+                          : "bg-[#EAF3FC] text-[#003F7D]"
                     }`}
                   >
                     {area.risk}

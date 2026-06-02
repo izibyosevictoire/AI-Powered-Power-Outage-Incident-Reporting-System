@@ -13,6 +13,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -21,14 +22,17 @@ import java.util.List;
 import java.util.UUID;
 
 @Entity
-@Table(name = "incidents")
+@Table(
+        name = "incidents",
+        uniqueConstraints = @UniqueConstraint(columnNames = {"reporter_email", "reference_number"})
+)
 public class Incident {
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
-    @Column(nullable = false, unique = true, length = 30)
+    @Column(nullable = false, length = 30)
     private String referenceNumber;
 
     @Column(nullable = false, length = 80)
@@ -80,6 +84,16 @@ public class Incident {
 
     @Column(nullable = false)
     private OffsetDateTime updatedAt;
+
+    @Column(nullable = false)
+    private boolean customerConfirmationRequired = false;
+
+    private OffsetDateTime customerConfirmedAt;
+    private OffsetDateTime customerDeclinedAt;
+
+    @Enumerated(EnumType.STRING)
+    @Column(length = 20)
+    private IncidentStatus statusBeforeConfirmation;
 
     @PrePersist
     void onCreate() {
@@ -215,5 +229,37 @@ public class Incident {
 
     public void setAttachmentUrls(List<String> attachmentUrls) {
         this.attachmentUrls = attachmentUrls == null ? new ArrayList<>() : new ArrayList<>(attachmentUrls);
+    }
+
+    public boolean isCustomerConfirmationRequired() {
+        return customerConfirmationRequired;
+    }
+
+    public void setCustomerConfirmationRequired(boolean customerConfirmationRequired) {
+        this.customerConfirmationRequired = customerConfirmationRequired;
+    }
+
+    public OffsetDateTime getCustomerConfirmedAt() {
+        return customerConfirmedAt;
+    }
+
+    public void setCustomerConfirmedAt(OffsetDateTime customerConfirmedAt) {
+        this.customerConfirmedAt = customerConfirmedAt;
+    }
+
+    public OffsetDateTime getCustomerDeclinedAt() {
+        return customerDeclinedAt;
+    }
+
+    public void setCustomerDeclinedAt(OffsetDateTime customerDeclinedAt) {
+        this.customerDeclinedAt = customerDeclinedAt;
+    }
+
+    public IncidentStatus getStatusBeforeConfirmation() {
+        return statusBeforeConfirmation;
+    }
+
+    public void setStatusBeforeConfirmation(IncidentStatus statusBeforeConfirmation) {
+        this.statusBeforeConfirmation = statusBeforeConfirmation;
     }
 }

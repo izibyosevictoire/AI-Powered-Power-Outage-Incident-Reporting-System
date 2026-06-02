@@ -5,11 +5,13 @@ import { MapPinLink } from "../components/map/MapPinLink";
 import { buildMapHref } from "../lib/rwandaMap";
 import { SurfaceCard } from "../components/common/SurfaceCard";
 import { usePagination } from "../hooks/usePagination";
-import { assignIncidentTeamApi, deleteIncidentAttachmentApi, getIncidentApi, updateIncidentStatusApi } from "../lib/incidentApi";
+import { assignIncidentTeamApi, confirmIncidentResolutionApi, declineIncidentResolutionApi, deleteIncidentAttachmentApi, getIncidentApi, updateIncidentStatusApi } from "../lib/incidentApi";
 import { IncidentClassificationPanel } from "../components/incidents/IncidentClassificationPanel";
 import { IncidentRootCausePanel } from "../components/incidents/IncidentRootCausePanel";
 import { ChatWorkspace } from "../components/communications/ChatWorkspace";
 import { useAuth } from "../hooks/useAuth";
+import { btnPrimary, infoPanelClass, linkPrimary, progressBarClass } from "../lib/brandConfig";
+import { incidentLabel } from "../lib/incidentPaths";
 import type { Incident } from "../types/app";
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8080";
@@ -69,12 +71,13 @@ function buildDeadlineInfo(incident: Incident, nowTs: number) {
 export function IncidentDetailPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const { id } = useParams();
+  const { id: routeKey } = useParams();
   const [incident, setIncident] = useState<Incident | null>(null);
   const [status, setStatus] = useState<Incident["status"]>("Reported");
   const [teamName, setTeamName] = useState("");
   const [loadError, setLoadError] = useState("");
   const [actionError, setActionError] = useState("");
+  const [actionSuccess, setActionSuccess] = useState("");
   const [deadlineNow, setDeadlineNow] = useState(Date.now());
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<
@@ -107,11 +110,11 @@ export function IncidentDetailPage() {
   useEffect(() => {
     let mounted = true;
     (async () => {
-      if (!id) return;
+      if (!routeKey) return;
       try {
         setLoading(true);
         setLoadError("");
-        const item = await getIncidentApi(id);
+        const item = await getIncidentApi(routeKey);
         if (mounted) {
           setIncident(item);
           setStatus(item.status);
@@ -126,7 +129,7 @@ export function IncidentDetailPage() {
     return () => {
       mounted = false;
     };
-  }, [id]);
+  }, [routeKey]);
 
   useEffect(() => {
     const timer = window.setInterval(() => setDeadlineNow(Date.now()), 30000);
@@ -138,10 +141,12 @@ export function IncidentDetailPage() {
   if (!incident) return <p className="text-sm text-gray-600">Incident not found.</p>;
   const isTechnician = user?.role === "technician";
   const isCustomer = user?.role === "customer";
-  const canUpdateStatus = !isCustomer;
+  const canUpdateStatus = user?.role === "technician" || user?.role === "administrator";
   const canAssignTeam = user?.role === "supervisor" || user?.role === "administrator";
   const canDeleteAttachments = user?.role === "technician" || user?.role === "supervisor" || user?.role === "administrator";
   const canViewAiAnalysis = user?.role === "technician" || user?.role === "supervisor" || user?.role === "administrator";
+  const canConfirmResolution = isCustomer && Boolean(incident.customerConfirmationRequired);
+  const statusOptions: Incident["status"][] = ["Reported", "Verified", "Assigned", "In Progress", "Resolved"];
   const activityTabs = (
     isCustomer
       ? ["timeline", "communications", "attachments"]
@@ -168,24 +173,74 @@ export function IncidentDetailPage() {
 
   return (
     <div className="space-y-6">
-      <button className="text-sm font-medium text-blue-600" onClick={() => navigate("/incidents")}>
+      <button className={`text-sm ${linkPrimary}`} onClick={() => navigate("/incidents")}>
         {isCustomer ? "← Back to My Reports" : "← Back to Incidents"}
       </button>
 
       {isCustomer ? (
-        <p className="rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-800">
-          Track your incident progress below. Status changes are handled by the response team.
-        </p>
+        <div className="space-y-2">
+          <p className={infoPanelClass}>
+            Track your incident progress below. Status changes are handled by the response team.
+          </p>
+          {canConfirmResolution ? (
+            <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+              Field team requested closure for this incident. Was service truly restored for you?
+              <div className="mt-2 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  className="rounded-md bg-[#005BAA] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#003F7D]"
+                  onClick={async () => {
+                    try {
+                      const updated = await confirmIncidentResolutionApi(routeKey!);
+                      setIncident(updated);
+                      setStatus(updated.status);
+                      setActionError("");
+                      setActionSuccess("Thank you. Incident marked resolved successfully.");
+                    } catch (confirmError) {
+                      setActionSuccess("");
+                      setActionError(confirmError instanceof Error ? confirmError.message : "Unable to confirm restoration.");
+                    }
+                  }}
+                >
+                  Allow (mark resolved)
+                </button>
+                <button
+                  type="button"
+                  className="rounded-md border border-amber-300 bg-white px-3 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-50"
+                  onClick={async () => {
+                    try {
+                      const updated = await declineIncidentResolutionApi(routeKey!);
+                      setIncident(updated);
+                      setStatus(updated.status);
+                      setActionError("");
+                      setActionSuccess("Declined. Incident returned to previous status for follow-up.");
+                    } catch (declineError) {
+                      setActionSuccess("");
+                      setActionError(declineError instanceof Error ? declineError.message : "Unable to decline confirmation.");
+                    }
+                  }}
+                >
+                  Decline (not fixed)
+                </button>
+              </div>
+            </div>
+          ) : null}
+        </div>
       ) : null}
 
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div>
-          <h1 className="text-lg font-bold text-gray-900">{incident.id}</h1>
+          <h1 className="text-lg font-bold text-gray-900">{incidentLabel(incident)}</h1>
           <p className="text-sm text-gray-700">{incident.type}</p>
           {isCustomer ? (
-            <span className={`mt-2 inline-flex rounded-md px-2.5 py-1 text-xs font-semibold ${statusPill(incident.status)}`}>
-              {incident.status}
-            </span>
+            <div className="mt-2 space-y-1">
+              <span className={`inline-flex rounded-md px-2.5 py-1 text-xs font-semibold ${statusPill(incident.status)}`}>
+                {incident.status}
+              </span>
+              {incident.customerConfirmationRequired ? (
+                <p className="text-xs font-medium text-amber-700">Awaiting your confirmation to close this incident.</p>
+              ) : null}
+            </div>
           ) : null}
         </div>
         {canUpdateStatus ? (
@@ -193,10 +248,17 @@ export function IncidentDetailPage() {
           <button
             onClick={async () => {
               try {
-                const updated = await updateIncidentStatusApi(incident.id, status);
+                const updated = await updateIncidentStatusApi(routeKey!, status);
                 setIncident(updated);
+                setStatus(updated.status);
                 setActionError("");
+                setActionSuccess(
+                  status === "Resolved"
+                    ? "Status changed successfully. Customer confirmation is now required to close this incident."
+                    : "Status changed successfully.",
+                );
               } catch (updateError) {
+                setActionSuccess("");
                 setActionError(updateError instanceof Error ? updateError.message : "Unable to update status.");
               }
             }}
@@ -209,14 +271,16 @@ export function IncidentDetailPage() {
               onClick={async () => {
                 if (!teamName.trim()) return;
                 try {
-                  const updated = await assignIncidentTeamApi(incident.id, teamName.trim());
+                  const updated = await assignIncidentTeamApi(routeKey!, teamName.trim());
                   setIncident(updated);
                   setActionError("");
+                  setActionSuccess("Team assigned successfully.");
                 } catch (assignError) {
+                  setActionSuccess("");
                   setActionError(assignError instanceof Error ? assignError.message : "Unable to assign team.");
                 }
               }}
-              className="rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white"
+              className={btnPrimary}
             >
               Assign Team
             </button>
@@ -227,10 +291,16 @@ export function IncidentDetailPage() {
 
       <div className="grid gap-6 xl:grid-cols-[2fr_1fr]">
         <div className="space-y-6">
+          {actionSuccess ? <p className="text-sm font-medium text-emerald-700">{actionSuccess}</p> : null}
           {actionError ? <p className="text-sm font-medium text-red-600">{actionError}</p> : null}
           {isTechnician && incident.assignedTo === user?.name && incident.status === "Assigned" ? (
             <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm font-medium text-amber-700">
               Assignment alert: this incident is assigned to you. Please update status to In Progress.
+            </p>
+          ) : null}
+          {!isCustomer && incident.customerConfirmationRequired ? (
+            <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm font-medium text-amber-700">
+              Customer confirmation request sent. This incident stays in current status until customer allows resolution.
             </p>
           ) : null}
           {isTechnician ? (
@@ -240,7 +310,7 @@ export function IncidentDetailPage() {
                   ? "border-red-200 bg-red-50 text-red-700"
                   : deadlineInfo.tone === "amber"
                     ? "border-amber-200 bg-amber-50 text-amber-700"
-                    : "border-blue-200 bg-blue-50 text-blue-700"
+                    : "border-blue-100 bg-[#EAF3FC] text-[#003F7D]"
               }`}
             >
               Timer notification: {deadlineInfo.label}. Deadline at {deadlineInfo.dueAt || "N/A"}.
@@ -254,7 +324,7 @@ export function IncidentDetailPage() {
                 {incident.latitude != null && incident.longitude != null ? (
                   <div className="mt-1.5">
                     <MapPinLink
-                      incidentId={incident.id}
+                      incidentId={incident.referenceNumber}
                       latitude={incident.latitude}
                       longitude={incident.longitude}
                     />
@@ -281,7 +351,7 @@ export function IncidentDetailPage() {
                   onChange={(event) => setStatus(event.target.value as Incident["status"])}
                   className="h-10 rounded-lg border border-gray-300 px-3 text-sm"
                 >
-                  {["Reported", "Verified", "Assigned", "In Progress", "Resolved", "Closed"].map((item) => (
+                  {statusOptions.map((item) => (
                     <option key={item}>{item}</option>
                   ))}
                 </select>
@@ -345,14 +415,14 @@ export function IncidentDetailPage() {
             ) : tab === "communications" ? (
               <div className="space-y-3">
                 <p className="text-xs text-gray-600">
-                  Direct chat for {incident.id}. Messages are delivered to the recipient&apos;s inbox.
+                  Direct chat for {incidentLabel(incident)}. Messages are delivered to the recipient&apos;s inbox.
                 </p>
-                <ChatWorkspace variant="panel" incidentReference={incident.id} initialRecipientEmail={chatRecipientEmail} />
+                <ChatWorkspace variant="panel" incidentReference={incident.referenceNumber} initialRecipientEmail={chatRecipientEmail} />
               </div>
             ) : tab === "classification" ? (
-              <IncidentClassificationPanel incidentId={incident.id} />
+              <IncidentClassificationPanel incidentId={incident.referenceNumber} />
             ) : tab === "root-cause" ? (
-              <IncidentRootCausePanel incidentId={incident.id} />
+              <IncidentRootCausePanel incidentId={incident.referenceNumber} />
             ) : tab === "attachments" ? (
               incident.attachmentUrls && incident.attachmentUrls.length > 0 ? (
                 <div className="space-y-3">
@@ -375,7 +445,7 @@ export function IncidentDetailPage() {
                           </button>
                         )}
                         <div className="flex items-center justify-between gap-3">
-                          <a href={resolved} target="_blank" rel="noreferrer" className="text-xs font-medium text-blue-600 hover:underline">
+                          <a href={resolved} target="_blank" rel="noreferrer" className="text-xs font-medium text-[#005BAA] hover:underline">
                             Open attachment
                           </a>
                           {canDeleteAttachments ? (
@@ -389,7 +459,7 @@ export function IncidentDetailPage() {
                                 try {
                                   setAttachmentError("");
                                   setDeletingAttachment(url);
-                                  const updated = await deleteIncidentAttachmentApi(incident.id, filename);
+                                  const updated = await deleteIncidentAttachmentApi(routeKey!, filename);
                                   setIncident(updated);
                                 } catch (error) {
                                   setAttachmentError(error instanceof Error ? error.message : "Unable to delete attachment.");
@@ -441,7 +511,7 @@ export function IncidentDetailPage() {
                   <span>40 / 90 min</span>
                 </div>
                 <div className="mt-1 h-2 overflow-hidden rounded-full bg-gray-200">
-                  <div className="h-full w-[45%] bg-blue-500" />
+                  <div className={`h-full w-[45%] ${progressBarClass}`} />
                 </div>
               </div>
               <div>
@@ -450,7 +520,7 @@ export function IncidentDetailPage() {
                   <span>3.5 / 6 hrs</span>
                 </div>
                 <div className="mt-1 h-2 overflow-hidden rounded-full bg-gray-200">
-                  <div className="h-full w-[65%] bg-blue-500" />
+                  <div className={`h-full w-[65%] ${progressBarClass}`} />
                 </div>
               </div>
             </div>
@@ -458,7 +528,7 @@ export function IncidentDetailPage() {
 
           <Link
             to={buildMapHref({
-              incidentId: incident.id,
+              incidentId: incident.referenceNumber,
               lat: incident.latitude ?? undefined,
               lng: incident.longitude ?? undefined,
             })}

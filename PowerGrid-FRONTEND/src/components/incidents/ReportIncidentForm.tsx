@@ -25,6 +25,7 @@ function formatFileSize(bytes: number) {
 
 export type ReportIncidentSuccess = {
   id: string;
+  referenceNumber: string;
   latitude?: number | null;
   longitude?: number | null;
 };
@@ -177,6 +178,7 @@ export function ReportIncidentForm({ onSuccess, onCancel }: ReportIncidentFormPr
           });
           onSuccess({
             id: response.id,
+            referenceNumber: response.referenceNumber,
             latitude: response.latitude,
             longitude: response.longitude,
           });

@@ -21,8 +21,26 @@ public class IncidentAccessService {
         if (requesterRole == null || requesterRole.isBlank()) {
             throw new SecurityException("Unauthorized: missing requester identity.");
         }
+        String normalized = requesterRole.trim().toLowerCase(Locale.ROOT);
         if (isCustomer(requesterRole)) {
             throw new SecurityException("Forbidden: customers can track incidents but cannot update status.");
+        }
+        if (normalized.equals("supervisor")) {
+            throw new SecurityException("Forbidden: supervisors can assign teams but cannot update incident status.");
+        }
+    }
+
+    public void ensureCanConfirmResolution(Incident incident, String requesterEmail, String requesterRole) {
+        if (!isCustomer(requesterRole)) {
+            throw new SecurityException("Forbidden: only the reporting customer can confirm restoration.");
+        }
+        if (requesterEmail == null || requesterEmail.isBlank()) {
+            throw new SecurityException("Unauthorized: missing requester identity.");
+        }
+        String reporterEmail = incident.getReporterEmail() == null ? "" : incident.getReporterEmail().trim().toLowerCase(Locale.ROOT);
+        String requester = requesterEmail.trim().toLowerCase(Locale.ROOT);
+        if (reporterEmail.isBlank() || !reporterEmail.equals(requester)) {
+            throw new SecurityException("Forbidden: you can only confirm your own reported incidents.");
         }
     }
 

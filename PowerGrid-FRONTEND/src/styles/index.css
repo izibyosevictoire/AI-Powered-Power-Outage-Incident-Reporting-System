@@ -42,3 +42,17 @@ body::-webkit-scrollbar,
   height: 100%;
   background: #e8eef4;
 }
+
+/* Brand hover for white/actionless buttons across app */
+button[class*="bg-white"]:hover,
+button[class*="hover:bg-gray-50"]:hover,
+button[class*="hover:bg-gray-100"]:hover,
+button[class*="hover:bg-blue-50"]:hover,
+a[class*="bg-white"]:hover,
+a[class*="hover:bg-gray-50"]:hover,
+a[class*="hover:bg-gray-100"]:hover,
+a[class*="hover:bg-blue-50"]:hover {
+  background-color: #eaf3fc !important;
+  color: #003f7d !important;
+  border-color: #bfd8ef !important;
+}
