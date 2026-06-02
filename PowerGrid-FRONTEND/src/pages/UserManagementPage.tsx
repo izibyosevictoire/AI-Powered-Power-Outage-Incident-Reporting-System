@@ -31,8 +31,8 @@ export function UserManagementPage() {
   const [deleting, setDeleting] = useState(false);
   const [loading, setLoading] = useState(true);
 
-  const loadUsers = useCallback(async () => {
-    setLoading(true);
+  const loadUsers = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const rows = await getUsersApi();
       setUsers(rows);
@@ -40,12 +40,14 @@ export function UserManagementPage() {
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : "Unable to load users.");
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
     void loadUsers();
+    const timer = window.setInterval(() => void loadUsers(true), 3000);
+    return () => window.clearInterval(timer);
   }, [loadUsers]);
 
   const rows = useMemo(() => {
@@ -81,23 +83,13 @@ export function UserManagementPage() {
         title="User Management"
         subtitle="Invite, edit, or remove users. Public registration remains customer-only."
         actions={
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => void loadUsers()}
-              disabled={loading}
-              className="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-60"
-            >
-              Refresh
-            </button>
-            <button
-              type="button"
-              onClick={() => setAddOpen(true)}
-              className="rounded-lg bg-[#005BAA] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#003F7D]"
-            >
-              Invite user
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => setAddOpen(true)}
+            className="rounded-lg bg-[#005BAA] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#003F7D]"
+          >
+            Invite user
+          </button>
         }
       />
 
@@ -205,8 +197,8 @@ export function UserManagementPage() {
             <div className="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
               <p className="font-medium">{error}</p>
               <p className="mt-1 text-xs text-red-600/90">
-                Your users are not deleted—they are only hidden when the server cannot be reached. Click Refresh after
-                the backend is running.
+                Your users are not deleted—they are only hidden when the server cannot be reached. The list retries
+                automatically every few seconds once the backend is running.
               </p>
               <button
                 type="button"
@@ -258,6 +250,7 @@ export function UserManagementPage() {
                   <p className="text-xs text-gray-500">
                     {user.role}
                     {user.phone ? ` · ${user.phone}` : ""}
+                    {user.role === "Technician" && user.region && user.region !== "N/A" ? ` · Work: ${user.region}` : ""}
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">

@@ -7,6 +7,7 @@ import { roleLabel } from "../../lib/roles";
 import { cn } from "../../app/components/ui/utils";
 import { NAV_ITEMS } from "../../data/mockData";
 import { useAuth } from "../../hooks/useAuth";
+import { filterNavItems } from "../../lib/permissions";
 import { AppFooter } from "./AppFooter";
 
 const SIDEBAR_PIN_KEY = "powergrid-sidebar-pinned";
@@ -92,7 +93,7 @@ function Sidebar({ close, expanded, pinned, onTogglePin, showPin }: SidebarProps
 
   const items = useMemo(() => {
     if (!user) return [];
-    return NAV_ITEMS.filter((item) => item.roles.includes(user.role)).map((item) =>
+    return filterNavItems(NAV_ITEMS, user.role, user.permissions).map((item) =>
       user.role === "customer" && item.path === "/incidents" ? { ...item, label: "My Reports" } : item,
     );
   }, [user]);

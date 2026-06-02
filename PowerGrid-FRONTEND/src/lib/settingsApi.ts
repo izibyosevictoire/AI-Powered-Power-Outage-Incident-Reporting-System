@@ -8,6 +8,7 @@ export interface SettingsPayload {
     phone: string;
     department: string;
     region: string;
+    address: string;
   };
   notifications: {
     notifyAssignments: boolean;
@@ -35,6 +36,7 @@ export async function updateSettingsProfileApi(payload: {
   phone: string;
   department: string;
   region: string;
+  address?: string;
 }) {
   return apiRequest<SettingsPayload>("/api/v1/auth/settings/profile", {
     method: "PATCH",

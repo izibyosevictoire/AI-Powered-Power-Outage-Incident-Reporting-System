@@ -37,6 +37,7 @@ public class OperationsService {
     private final IncidentRepository incidentRepository;
     private final AiClassificationOverrideRepository aiClassificationOverrideRepository;
     private final KnowledgeBaseService knowledgeBaseService;
+    private final PermissionCheckService permissionCheckService;
     private final JavaMailSender mailSender;
     private final RestTemplate restTemplate = new RestTemplate();
     private final List<Map<String, Object>> messageHistory = new ArrayList<>();
@@ -53,6 +54,7 @@ public class OperationsService {
             IncidentRepository incidentRepository,
             AiClassificationOverrideRepository aiClassificationOverrideRepository,
             KnowledgeBaseService knowledgeBaseService,
+            PermissionCheckService permissionCheckService,
             JavaMailSender mailSender,
             @Value("${app.notifications.email.enabled:false}") boolean emailEnabled,
             @Value("${app.notifications.email.from:}") String fromEmailAddress,
@@ -64,6 +66,7 @@ public class OperationsService {
         this.incidentRepository = incidentRepository;
         this.aiClassificationOverrideRepository = aiClassificationOverrideRepository;
         this.knowledgeBaseService = knowledgeBaseService;
+        this.permissionCheckService = permissionCheckService;
         this.mailSender = mailSender;
         this.emailEnabled = emailEnabled;
         this.fromEmailAddress = fromEmailAddress == null ? "" : fromEmailAddress.trim();
@@ -499,22 +502,17 @@ public class OperationsService {
                 .toList();
     }
 
+    public void requirePermission(String requesterEmail, String permissionKey, String deniedMessage) {
+        permissionCheckService.requirePermission(requesterEmail, permissionKey, deniedMessage);
+    }
+
+    /** @deprecated Use {@link #requirePermission(String, String, String)} */
     public void ensureAdministrator(String requesterEmail, String requesterRole) {
-        if (isAdministratorRole(requesterRole)) {
-            return;
-        }
-        if (requesterEmail == null || requesterEmail.isBlank()) {
-            throw new SecurityException("Unauthorized: missing requester identity.");
-        }
-        String normalized = requesterEmail.trim().toLowerCase(Locale.ROOT);
-        boolean isAdministrator = listRegisteredUsers().stream()
-                .anyMatch(user ->
-                        normalized.equals(user.getOrDefault("email", "").trim().toLowerCase(Locale.ROOT))
-                                && isAdministratorRole(user.getOrDefault("role", ""))
-                );
-        if (!isAdministrator) {
-            throw new SecurityException("Forbidden: analytics access is restricted to administrators.");
-        }
+        requirePermission(
+                requesterEmail,
+                "reports.overall.generate",
+                "Forbidden: this feature requires the Generate Overall Reports permission."
+        );
     }
 
     private boolean isAdministratorRole(String role) {

@@ -1,5 +1,10 @@
 import { listIncidentsApi } from "./incidentApi";
 import {
+  getAssignmentNotificationsApi,
+  getMyTeamsApi,
+  type AssignmentNotificationItem,
+} from "./operationsApi";
+import {
   incidentsForRole,
   isAssignedToUser,
   notificationsForRole,
@@ -47,11 +52,11 @@ function mapWithLinks(items: DashboardNotification[]): AppNotification[] {
   });
 }
 
-function staffDeadlineNotifications(incidents: Incident[], user: User): AppNotification[] {
+function staffDeadlineNotifications(incidents: Incident[], user: User, teamNames: string[]): AppNotification[] {
   const items: AppNotification[] = [];
   const now = Date.now();
 
-  for (const incident of incidents.filter((i) => isAssignedToUser(i, user))) {
+  for (const incident of incidents.filter((i) => isAssignedToUser(i, user, teamNames))) {
     const reportedAt = new Date(incident.reportedTime).getTime();
     if (Number.isNaN(reportedAt)) continue;
 
@@ -87,11 +92,30 @@ const TONE_RANK: Record<AppNotification["tone"], number> = {
   success: 2,
 };
 
-export function buildAppNotifications(incidents: Incident[], user: User): AppNotification[] {
-  const merged: AppNotification[] = [...mapWithLinks(notificationsForRole(incidents, user))];
+function mapAssignmentNotifications(items: AssignmentNotificationItem[]): AppNotification[] {
+  return items.map((item) => ({
+    id: item.id,
+    title: item.title,
+    message: item.message,
+    tone: item.tone,
+    time: item.time,
+    href: item.incidentId ? incidentHref(item.incidentId) : undefined,
+  }));
+}
+
+export function buildAppNotifications(
+  incidents: Incident[],
+  user: User,
+  options?: { teamNames?: string[]; assignmentAlerts?: AssignmentNotificationItem[] },
+): AppNotification[] {
+  const teamNames = options?.teamNames ?? [];
+  const merged: AppNotification[] = [
+    ...mapWithLinks(notificationsForRole(incidents, user, teamNames)),
+    ...mapAssignmentNotifications(options?.assignmentAlerts ?? []),
+  ];
 
   if (user.role === "technician") {
-    merged.push(...staffDeadlineNotifications(incidents, user));
+    merged.push(...staffDeadlineNotifications(incidents, user, teamNames));
   }
 
   const seen = new Set<string>();
@@ -125,7 +149,19 @@ export function saveReadNotificationIds(email: string, ids: Set<string>) {
 
 export async function fetchAppNotifications(user: User, existingIncidents?: Incident[]): Promise<AppNotification[]> {
   const incidents = existingIncidents ?? (await listIncidentsApi());
-  return buildAppNotifications(incidents, user);
+  let teamNames: string[] = [];
+  let assignmentAlerts: AssignmentNotificationItem[] = [];
+  if (user.role === "technician") {
+    try {
+      const [teams, alerts] = await Promise.all([getMyTeamsApi(), getAssignmentNotificationsApi()]);
+      teamNames = teams;
+      assignmentAlerts = alerts;
+    } catch {
+      teamNames = [];
+      assignmentAlerts = [];
+    }
+  }
+  return buildAppNotifications(incidents, user, { teamNames, assignmentAlerts });
 }
 
 export function notificationBellSubtitle(role: User["role"]) {

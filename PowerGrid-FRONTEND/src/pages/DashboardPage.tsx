@@ -20,7 +20,7 @@ import type { DashboardNotification } from "../lib/dashboardRoleConfig";
 const REFRESH_MS = 30_000;
 
 export function DashboardPage() {
-  const { user } = useAuth();
+  const { user, hasPermission } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const [incidents, setIncidents] = useState<Awaited<ReturnType<typeof listIncidentsApi>>>([]);
@@ -75,8 +75,8 @@ export function DashboardPage() {
       summaryLine: summaryLineForRole(incidents, user),
       stats: statsForRole(incidents, user),
       incidents: sortIncidentsForDashboard(scoped, user.role),
-      quickActions: quickActionsForRole(user.role),
-      canReport: user.role === "customer" || user.role === "technician",
+      quickActions: quickActionsForRole(user.role, user.permissions),
+      canReport: hasPermission("incident.create_with_evidence"),
     };
   }, [incidents, user]);
 

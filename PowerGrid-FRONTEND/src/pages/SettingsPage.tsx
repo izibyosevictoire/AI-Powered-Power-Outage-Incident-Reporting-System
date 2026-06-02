@@ -46,7 +46,7 @@ export function SettingsPage() {
   const [savingPassword, setSavingPassword] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
-  const [profile, setProfile] = useState({ fullName: "", email: "", phone: "", department: "", region: "" });
+  const [profile, setProfile] = useState({ fullName: "", email: "", phone: "", department: "", region: "", address: "" });
   const [notifications, setNotifications] = useState<SettingsPayload["notifications"]>({
     notifyAssignments: true,
     notifyStatusUpdates: true,
@@ -66,6 +66,8 @@ export function SettingsPage() {
   const auditPagination = usePagination(auditRows, 8);
 
   const isCustomer = role === "customer";
+
+  const isTechnician = role === "technician";
 
   useEffect(() => {
     if (!tabs.includes(tab)) setTab(tabs[0] ?? "profile");
@@ -115,8 +117,9 @@ export function SettingsPage() {
       const settings = await updateSettingsProfileApi({
         fullName: profile.fullName,
         phone: profile.phone,
-        department: isCustomer ? "" : profile.department,
+        department: isCustomer || isTechnician ? "" : profile.department,
         region: profile.region,
+        address: isCustomer || isTechnician ? "" : profile.address,
       });
       setProfile(settings.profile);
       setAuditRows(settings.audit ?? auditRows);
@@ -207,15 +210,21 @@ export function SettingsPage() {
             </label>
             <label className="block">
               <span className="mb-1 block text-[11px] font-medium text-gray-600">
-                {isCustomer ? "District / area" : "Region"}
+                {isCustomer ? "District / area" : isTechnician ? "Work address" : "Region"}
               </span>
               <input
                 className={settingsInputClass}
                 value={profile.region}
                 onChange={(event) => setProfile((current) => ({ ...current, region: event.target.value }))}
+                placeholder={isTechnician ? "e.g. Nyagatare" : undefined}
               />
+              {isTechnician ? (
+                <span className="mt-1 block text-[10px] text-gray-500">
+                  Used for AI dispatch. Update this when you move to a new work area.
+                </span>
+              ) : null}
             </label>
-            {!isCustomer ? (
+            {!isCustomer && !isTechnician ? (
               <label className="block sm:col-span-2">
                 <span className="mb-1 block text-[11px] font-medium text-gray-600">Department</span>
                 <input

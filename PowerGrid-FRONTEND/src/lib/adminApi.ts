@@ -12,6 +12,7 @@ export interface AdminUser {
   status: string;
   department: string;
   region: string;
+  address: string;
 }
 
 export interface AccessControlPayload {
@@ -21,9 +22,23 @@ export interface AccessControlPayload {
 }
 
 export interface SecurityAuditPayload {
-  logs: { id: string; timestamp: string; user: string; action: string; target: string; severity: string }[];
+  logs: {
+    id: string;
+    timestamp: string;
+    user: string;
+    userEmail?: string;
+    action: string;
+    target: string;
+    severity: string;
+  }[];
   anomalies: { title: string; description: string; level: string }[];
   controls: { label: string; value: string }[];
+}
+
+export interface UpdatePermissionPayload {
+  permissionKey: string;
+  role: string;
+  enabled: boolean;
 }
 
 export interface CreateUserByAdminPayload {
@@ -31,6 +46,9 @@ export interface CreateUserByAdminPayload {
   email: string;
   role: AdminAssignableRole;
   phone: string;
+  region?: string;
+  department?: string;
+  address?: string;
 }
 
 export interface CreateUserByAdminResponse {
@@ -44,6 +62,9 @@ export interface UpdateUserByAdminPayload {
   email: string;
   phone: string;
   role: AdminAssignableRole | string;
+  region?: string;
+  department?: string;
+  address?: string;
 }
 
 export { displayRoleToAssignable };
@@ -65,6 +86,9 @@ export async function updateUserByAdminApi(userId: string, payload: UpdateUserBy
       email: payload.email,
       phone: payload.phone,
       role,
+      region: payload.region ?? "",
+      department: payload.department ?? "",
+      address: payload.address ?? "",
     }),
   });
 }
@@ -83,6 +107,9 @@ export async function createUserByAdminApi(payload: CreateUserByAdminPayload) {
       email: payload.email,
       role: toApiRole(payload.role),
       phone: payload.phone,
+      region: payload.region ?? "",
+      department: payload.department ?? "",
+      address: payload.address ?? "",
     }),
   });
 }
@@ -93,4 +120,18 @@ export async function getAccessControlApi() {
 
 export async function getSecurityAuditApi() {
   return apiRequest<SecurityAuditPayload>("/api/v1/auth/security-audit");
+}
+
+export async function getMyPermissionsApi() {
+  return apiRequest<{ role: string; permissions: string[] }>("/api/v1/auth/me/permissions");
+}
+
+export async function updateAccessControlPermissionApi(payload: UpdatePermissionPayload) {
+  return apiRequest<{ message: string; permissions: AccessControlPayload["permissions"] }>(
+    "/api/v1/auth/access-control/permissions",
+    {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    },
+  );
 }

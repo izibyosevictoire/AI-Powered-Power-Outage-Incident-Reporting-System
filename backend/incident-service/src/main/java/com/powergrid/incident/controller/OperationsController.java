@@ -93,7 +93,11 @@ public class OperationsController {
             @RequestHeader(value = "X-User-Email", required = false) String requesterEmail,
             @RequestHeader(value = "X-User-Role", required = false) String requesterRole
     ) {
-        operationsService.ensureAdministrator(requesterEmail, requesterRole);
+        operationsService.requirePermission(
+                requesterEmail,
+                "reports.operational.generate",
+                "Forbidden: you need Generate Operational Reports permission to view analytics."
+        );
         return operationsService.getAnalyticsData();
     }
 
@@ -102,7 +106,11 @@ public class OperationsController {
             @RequestHeader(value = "X-User-Email", required = false) String requesterEmail,
             @RequestHeader(value = "X-User-Role", required = false) String requesterRole
     ) {
-        operationsService.ensureAdministrator(requesterEmail, requesterRole);
+        operationsService.requirePermission(
+                requesterEmail,
+                "reports.overall.generate",
+                "Forbidden: you need Generate Overall Reports permission to view this report."
+        );
         return operationsService.getOverallReportsData();
     }
 
@@ -124,6 +132,21 @@ public class OperationsController {
         return resourceDispatchService.getResources(requesterEmail, requesterRole);
     }
 
+    @GetMapping("/resources/notifications")
+    public List<Map<String, String>> assignmentNotifications(
+            @RequestHeader(value = "X-User-Email", required = false) String requesterEmail
+    ) {
+        return resourceDispatchService.getAssignmentNotifications(requesterEmail);
+    }
+
+    @GetMapping("/resources/my-teams")
+    public List<String> myTeams(
+            @RequestHeader(value = "X-User-Email", required = false) String requesterEmail,
+            @RequestHeader(value = "X-User-Role", required = false) String requesterRole
+    ) {
+        return resourceDispatchService.getMyTeamNames(requesterEmail, requesterRole);
+    }
+
     @GetMapping("/resources/recommend")
     public Map<String, Object> recommendTeam(
             @RequestParam("incidentId") String incidentId,
@@ -136,31 +159,35 @@ public class OperationsController {
     @PostMapping("/resources/teams")
     public Map<String, Object> createTeam(
             @RequestBody Map<String, Object> payload,
+            @RequestHeader(value = "X-User-Email", required = false) String requesterEmail,
             @RequestHeader(value = "X-User-Role", required = false) String requesterRole
     ) {
-        return resourceDispatchService.createTeam(payload, requesterRole);
+        return resourceDispatchService.createTeam(payload, requesterEmail, requesterRole);
     }
 
     @PutMapping("/resources/teams/{teamId}")
     public Map<String, Object> updateTeam(
             @PathVariable UUID teamId,
             @RequestBody Map<String, Object> payload,
+            @RequestHeader(value = "X-User-Email", required = false) String requesterEmail,
             @RequestHeader(value = "X-User-Role", required = false) String requesterRole
     ) {
-        return resourceDispatchService.updateTeam(teamId, payload, requesterRole);
+        return resourceDispatchService.updateTeam(teamId, payload, requesterEmail, requesterRole);
     }
 
     @DeleteMapping("/resources/teams/{teamId}")
     public Map<String, String> deleteTeam(
             @PathVariable UUID teamId,
+            @RequestHeader(value = "X-User-Email", required = false) String requesterEmail,
             @RequestHeader(value = "X-User-Role", required = false) String requesterRole
     ) {
-        return resourceDispatchService.deleteTeam(teamId, requesterRole);
+        return resourceDispatchService.deleteTeam(teamId, requesterEmail, requesterRole);
     }
 
     @PostMapping("/resources/dispatch")
     public Map<String, Object> dispatchTeam(
             @RequestBody Map<String, String> payload,
+            @RequestHeader(value = "X-User-Email", required = false) String requesterEmail,
             @RequestHeader(value = "X-User-Role", required = false) String requesterRole
     ) {
         String incidentId = payload.getOrDefault("incidentId", "");
@@ -174,7 +201,7 @@ public class OperationsController {
         } catch (IllegalArgumentException ex) {
             throw new IllegalArgumentException("Invalid teamId.");
         }
-        return resourceDispatchService.dispatchTeam(incidentId, teamId, requesterRole);
+        return resourceDispatchService.dispatchTeam(incidentId, teamId, requesterEmail, requesterRole);
     }
 
     @GetMapping("/ai/classification")
@@ -192,7 +219,11 @@ public class OperationsController {
             @RequestHeader(value = "X-User-Email", required = false) String requesterEmail,
             @RequestHeader(value = "X-User-Role", required = false) String requesterRole
     ) {
-        operationsService.ensureAdministrator(requesterEmail, requesterRole);
+        operationsService.requirePermission(
+                requesterEmail,
+                "reports.operational.generate",
+                "Forbidden: you need Generate Operational Reports permission to view predictive analytics."
+        );
         return operationsService.getPredictiveAnalyticsData();
     }
 

@@ -51,6 +51,7 @@ app:
   auth:
     users-endpoint: ${AUTH_USERS_ENDPOINT:http://localhost:8080/api/v1/auth/users}
     field-staff-endpoint: ${AUTH_FIELD_STAFF_ENDPOINT:http://localhost:8080/api/v1/auth/field-staff}
+    permission-check-endpoint: ${AUTH_PERMISSION_CHECK_ENDPOINT:http://localhost:8081/api/v1/auth/permissions/check}
   ai:
     enabled: ${AI_ENABLED:true}
     base-url: ${AI_SERVICE_URL:http://localhost:8090}

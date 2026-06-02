@@ -1,4 +1,5 @@
 import { NAV_ITEMS } from "../data/mockData";
+import { hasPermission } from "./permissions";
 import type { Incident, StatCardItem, User, UserRole } from "../types/app";
 
 export type DashboardNotification = {
@@ -56,7 +57,19 @@ function isOpen(incident: Incident) {
   return incident.status !== "Resolved" && incident.status !== "Closed";
 }
 
-export function isAssignedToUser(incident: Incident, user: User) {
+export function isAssignedToTeam(incident: Incident, teamNames: string[]) {
+  const assignee = incident.assignedTo.toLowerCase().trim();
+  if (!assignee || assignee === "unassigned") return false;
+  return teamNames.some((team) => {
+    const normalized = team.toLowerCase().trim();
+    return normalized === assignee || assignee.includes(normalized) || normalized.includes(assignee);
+  });
+}
+
+export function isAssignedToUser(incident: Incident, user: User, teamNames: string[] = []) {
+  if (teamNames.length > 0 && isAssignedToTeam(incident, teamNames)) {
+    return true;
+  }
   const assignee = incident.assignedTo.toLowerCase().trim();
   if (!assignee || assignee === "unassigned") return false;
   const name = user.name.toLowerCase().trim();
@@ -209,7 +222,7 @@ export function statsForRole(incidents: Incident[], user: User): StatCardItem[] 
   }
 }
 
-export function notificationsForRole(incidents: Incident[], user: User): DashboardNotification[] {
+export function notificationsForRole(incidents: Incident[], user: User, teamNames: string[] = []): DashboardNotification[] {
   const scoped = incidentsForRole(incidents, user);
   const items: DashboardNotification[] = [];
 
@@ -252,7 +265,7 @@ export function notificationsForRole(incidents: Incident[], user: User): Dashboa
   }
 
   if (user.role === "technician") {
-    for (const incident of scoped.filter((i) => isAssignedToUser(i, user))) {
+    for (const incident of scoped.filter((i) => isAssignedToUser(i, user, teamNames))) {
       if (incident.status === "Assigned") {
         items.push({
           id: `${incident.id}-new`,
@@ -270,7 +283,7 @@ export function notificationsForRole(incidents: Incident[], user: User): Dashboa
         });
       }
     }
-    const pending = scoped.filter((i) => i.status === "Assigned" && !isAssignedToUser(i, user));
+    const pending = scoped.filter((i) => i.status === "Assigned" && !isAssignedToUser(i, user, teamNames));
     if (pending.length > 0) {
       items.push({
         id: "pool-assigned",
@@ -340,7 +353,7 @@ export function notificationsForRole(incidents: Incident[], user: User): Dashboa
   return items.slice(0, 6);
 }
 
-export function quickActionsForRole(role: UserRole) {
+export function quickActionsForRole(role: UserRole, permissions?: string[]) {
   const labels: Record<string, string> = {
     "/incidents": "View incidents",
     "/map": "Outage map",
@@ -352,23 +365,21 @@ export function quickActionsForRole(role: UserRole) {
     "/reports": "Overall reports",
   };
 
-  if (role === "administrator") {
-    return [
-      { label: labels["/reports"], to: "/reports" },
-      { label: labels["/analytics"], to: "/analytics" },
-      { label: labels["/predictive"], to: "/predictive" },
-      { label: labels["/incidents"], to: "/incidents" },
-    ];
-  }
+  const candidates = [
+    { to: "/reports", label: labels["/reports"], permission: "reports.overall.generate" },
+    { to: "/analytics", label: labels["/analytics"], permission: "reports.operational.generate" },
+    { to: "/predictive", label: labels["/predictive"], permission: "reports.operational.generate" },
+    { to: "/resources", label: labels["/resources"], permission: "teams.manage" },
+    { to: "/incidents", label: labels["/incidents"], permission: "incident.track" },
+    { to: "/map", label: labels["/map"], permission: "dashboard.view" },
+    { to: "/users", label: labels["/users"], permission: "users.manage" },
+    { to: "/knowledge", label: labels["/knowledge"], permission: "knowledge.read" },
+  ];
 
-  return NAV_ITEMS.filter(
-    (item) => item.path !== "/dashboard" && item.path !== "/settings" && item.roles.includes(role),
-  )
+  return candidates
+    .filter((item) => hasPermission(permissions, item.permission))
     .slice(0, 4)
-    .map((item) => ({
-      label: labels[item.path] ?? item.label,
-      to: item.path,
-    }));
+    .map(({ to, label }) => ({ to, label }));
 }
 
 export function dashboardCopyForRole(role: UserRole) {

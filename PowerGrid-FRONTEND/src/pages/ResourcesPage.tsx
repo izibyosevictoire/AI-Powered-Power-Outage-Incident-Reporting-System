@@ -1,5 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Loader2, Sparkles } from "lucide-react";
+import { AlertTriangle, History, Loader2, Sparkles, Truck, Users } from "lucide-react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "../app/components/ui/alert-dialog";
 import { ListPagination } from "../components/common/ListPagination";
 import { PageHeader } from "../components/common/PageHeader";
 import { SurfaceCard } from "../components/common/SurfaceCard";
@@ -17,6 +27,27 @@ import {
 import { downloadBrandedPdf } from "../lib/pdfExport";
 import { RWANDA_DISTRICTS } from "../lib/rwandaMap";
 
+type Tab = "dispatch" | "teams" | "history";
+type TeamRow = ResourcesPayload["teams"][number];
+type TechnicianRow = ResourcesPayload["technicians"][number];
+type OpenIncident = ResourcesPayload["openIncidents"][number];
+
+const inputClass =
+  "h-9 w-full rounded-lg border border-gray-300 bg-white px-3 text-sm text-gray-900 outline-none focus:border-[#005BAA] focus:ring-1 focus:ring-[#005BAA]/30";
+
+function clean(value: string | undefined) {
+  const v = (value ?? "").trim();
+  return !v || v === "N/A" ? "" : v;
+}
+
+function techWorkAddress(t: TechnicianRow) {
+  return clean(t.region) || clean(t.address);
+}
+
+function isReady(t: TechnicianRow) {
+  return Boolean(techWorkAddress(t));
+}
+
 function statusColor(status: string) {
   if (status === "Available") return "bg-blue-100 text-blue-700";
   if (status === "Assigned") return "bg-amber-100 text-amber-700";
@@ -29,11 +60,8 @@ function priorityTone(priority: string) {
   return "bg-blue-100 text-blue-700";
 }
 
-type TeamRow = ResourcesPayload["teams"][number];
-type TechnicianRow = ResourcesPayload["technicians"][number];
-type OpenIncident = ResourcesPayload["openIncidents"][number];
-
 export function ResourcesPage() {
+  const [tab, setTab] = useState<Tab>("dispatch");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [recommendationLoading, setRecommendationLoading] = useState(false);
@@ -45,11 +73,14 @@ export function ResourcesPage() {
   const [teamId, setTeamId] = useState("");
   const [recommendation, setRecommendation] = useState<DispatchRecommendation | null>(null);
   const [editingTeamId, setEditingTeamId] = useState<string | null>(null);
-  const [teamNameInput, setTeamNameInput] = useState("");
-  const [teamDistrictInput, setTeamDistrictInput] = useState("");
-  const [teamLeadIdInput, setTeamLeadIdInput] = useState("");
-  const [teamMemberIdsInput, setTeamMemberIdsInput] = useState<string[]>([]);
+  const [teamName, setTeamName] = useState("");
+  const [teamDistrict, setTeamDistrict] = useState("");
+  const [teamLeadId, setTeamLeadId] = useState("");
+  const [teamMemberIds, setTeamMemberIds] = useState<string[]>([]);
   const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+  const [deleteTeamTarget, setDeleteTeamTarget] = useState<TeamRow | null>(null);
+  const [deletingTeam, setDeletingTeam] = useState(false);
 
   const loadResources = useCallback(async () => {
     setLoading(true);
@@ -60,10 +91,10 @@ export function ResourcesPage() {
       setTeams(data.teams);
       setOpenIncidents(data.openIncidents);
       setDispatchHistory(data.dispatchHistory);
-      setIncidentId((current) => current || data.openIncidents[0]?.id || "");
-      setTeamId((current) => current || data.teams[0]?.id || "");
-    } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : "Unable to load dispatch data.");
+      setIncidentId((c) => c || data.openIncidents[0]?.id || "");
+      setTeamId((c) => c || data.teams.find((t) => t.status === "Available")?.id || data.teams[0]?.id || "");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Unable to load dispatch data.");
     } finally {
       setLoading(false);
     }
@@ -74,532 +105,552 @@ export function ResourcesPage() {
   }, [loadResources]);
 
   useEffect(() => {
-    if (!incidentId) {
+    if (!incidentId || tab !== "dispatch") {
       setRecommendation(null);
       return;
     }
     let mounted = true;
     setRecommendationLoading(true);
     void getDispatchRecommendationApi(incidentId)
-      .then((result) => {
-        if (mounted) setRecommendation(result);
-      })
-      .catch(() => {
-        if (mounted) setRecommendation(null);
-      })
-      .finally(() => {
-        if (mounted) setRecommendationLoading(false);
-      });
+      .then((r) => mounted && setRecommendation(r))
+      .catch(() => mounted && setRecommendation(null))
+      .finally(() => mounted && setRecommendationLoading(false));
     return () => {
       mounted = false;
     };
-  }, [incidentId, teams.length]);
+  }, [incidentId, teams.length, technicians.length, tab]);
 
-  const availableTeams = teams.filter((team) => team.status === "Available");
-  const selectedIncident = openIncidents.find((incident) => incident.id === incidentId) ?? openIncidents[0];
-  const selectedTeam = teams.find((team) => team.id === teamId) ?? teams[0];
+  const readyTechs = useMemo(() => technicians.filter(isReady), [technicians]);
+  const incompleteCount = technicians.length - readyTechs.length;
+  const availableTeams = teams.filter((t) => t.status === "Available");
+  const selectedIncident = openIncidents.find((i) => i.id === incidentId);
+  const selectedTeam = teams.find((t) => t.id === teamId);
+  const unassignedCount = openIncidents.filter((i) => i.assignedTo === "Unassigned").length;
 
-  const pendingPagination = usePagination(openIncidents, 6);
+  const incidentPagination = usePagination(openIncidents, 8);
   const teamsPagination = usePagination(teams, 6);
-  const dispatchPagination = usePagination(dispatchHistory, 6);
-  const staffPagination = usePagination(technicians, 8);
+  const historyPagination = usePagination(dispatchHistory, 8);
 
   function resetTeamForm() {
     setEditingTeamId(null);
-    setTeamNameInput("");
-    setTeamDistrictInput("");
-    setTeamLeadIdInput("");
-    setTeamMemberIdsInput([]);
+    setTeamName("");
+    setTeamDistrict("");
+    setTeamLeadId("");
+    setTeamMemberIds([]);
   }
 
-  function startEditTeam(teamIdToEdit: string) {
-    const team = teams.find((row) => row.id === teamIdToEdit);
+  function startEditTeam(id: string) {
+    const team = teams.find((t) => t.id === id);
     if (!team) return;
+    setTab("teams");
     setEditingTeamId(team.id);
-    setTeamNameInput(team.name);
-    setTeamDistrictInput(team.baseDistrict);
-    setTeamLeadIdInput(team.leadUserId);
-    setTeamMemberIdsInput(team.memberUserIds.filter((id) => id !== team.leadUserId));
+    setTeamName(team.name);
+    setTeamDistrict(team.baseDistrict);
+    setTeamLeadId(team.leadUserId);
+    setTeamMemberIds(team.memberUserIds.filter((m) => m !== team.leadUserId));
+  }
+
+  function pickLead(leadId: string) {
+    setTeamLeadId(leadId);
+    const lead = technicians.find((t) => t.id === leadId);
+    if (lead && !teamDistrict.trim()) setTeamDistrict(techWorkAddress(lead));
   }
 
   async function saveTeam() {
-    if (!teamNameInput.trim()) {
-      setError("Team name is required.");
-      return;
-    }
-    if (!teamLeadIdInput) {
-      setError("Please select a team lead.");
-      return;
-    }
-    if (teamMemberIdsInput.length === 0) {
-      setError("Please add at least one technician.");
-      return;
-    }
-    if (!teamDistrictInput.trim()) {
-      setError("Team base district is required for proximity matching.");
-      return;
-    }
+    if (!teamName.trim()) return setError("Team name is required.");
+    if (!teamLeadId) return setError("Select a team lead.");
+    if (teamMemberIds.length === 0) return setError("Add at least one technician.");
+    if (!teamDistrict.trim()) return setError("Base district is required.");
+    const lead = technicians.find((t) => t.id === teamLeadId);
+    if (lead && !isReady(lead)) return setError("Team lead needs a work address in User Management.");
+
+    const savedName = teamName.trim();
+    const wasEdit = Boolean(editingTeamId);
 
     setSaving(true);
     setError("");
-    const payload = {
-      name: teamNameInput.trim(),
-      leadUserId: teamLeadIdInput,
-      memberUserIds: teamMemberIdsInput,
-      baseDistrict: teamDistrictInput.trim(),
-    };
-
+    setSuccess("");
     try {
-      if (editingTeamId) {
-        await updateFieldTeamApi(editingTeamId, payload);
-      } else {
-        await createFieldTeamApi(payload);
-      }
+      const payload = { name: savedName, leadUserId: teamLeadId, memberUserIds: teamMemberIds, baseDistrict: teamDistrict.trim() };
+      if (wasEdit) await updateFieldTeamApi(editingTeamId!, payload);
+      else await createFieldTeamApi(payload);
       resetTeamForm();
+      setSuccess(wasEdit ? `Team "${savedName}" updated successfully.` : `Team "${savedName}" created successfully.`);
       await loadResources();
-    } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : "Unable to save team.");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Unable to save team.");
     } finally {
       setSaving(false);
     }
   }
 
-  async function deleteTeam(id: string) {
+  async function confirmDeleteTeam() {
+    if (!deleteTeamTarget) return;
+    setDeletingTeam(true);
     setError("");
+    setSuccess("");
     try {
-      await deleteFieldTeamApi(id);
-      if (teamId === id) setTeamId("");
+      await deleteFieldTeamApi(deleteTeamTarget.id);
+      const removedName = deleteTeamTarget.name;
+      if (teamId === deleteTeamTarget.id) setTeamId("");
+      if (editingTeamId === deleteTeamTarget.id) resetTeamForm();
+      setDeleteTeamTarget(null);
+      setSuccess(`Team "${removedName}" deleted successfully.`);
       await loadResources();
-    } catch (deleteError) {
-      setError(deleteError instanceof Error ? deleteError.message : "Unable to delete team.");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Unable to delete team.");
+      setDeleteTeamTarget(null);
+    } finally {
+      setDeletingTeam(false);
     }
   }
 
-  async function dispatchAssignment(preferredTeamId?: string) {
-    const targetTeamId = preferredTeamId ?? teamId;
-    if (!selectedIncident || !targetTeamId) return;
+  async function dispatch(teamOverride?: string) {
+    const id = teamOverride ?? teamId;
+    if (!incidentId || !id) return;
     setSaving(true);
     setError("");
+    setSuccess("");
     try {
-      await dispatchFieldTeamApi({ incidentId: selectedIncident.id, teamId: targetTeamId });
+      const result = await dispatchFieldTeamApi({ incidentId, teamId: id });
+      setSuccess(
+        result.message ||
+          `${result.teamName} assigned to ${result.incidentId}. Crew notified.`,
+      );
       await loadResources();
-    } catch (assignError) {
-      setError(assignError instanceof Error ? assignError.message : "Unable to dispatch team.");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Unable to dispatch team.");
     } finally {
       setSaving(false);
     }
   }
 
-  function applyRecommendation() {
-    if (!recommendation?.recommendedTeamId) return;
-    setTeamId(recommendation.recommendedTeamId);
+  function exportLog() {
+    void downloadBrandedPdf(
+      "dispatch-log.pdf",
+      "Resource Dispatch Log",
+      [
+        `Generated: ${new Date().toLocaleString()}`,
+        "",
+        ...dispatchHistory.map((e) => `${e.id} | ${e.incident} | ${e.team} | ${e.eta} | ${e.time}`),
+      ],
+      { reportSubtitle: "Dispatch history" },
+    );
   }
-
-  const unassignedCount = useMemo(
-    () => openIncidents.filter((incident) => incident.assignedTo === "Unassigned").length,
-    [openIncidents],
-  );
 
   if (loading) {
     return (
       <div className="flex min-h-[40vh] items-center justify-center text-sm text-gray-600">
         <Loader2 className="mr-2 h-5 w-5 animate-spin text-blue-600" />
-        Loading dispatch workspace…
+        Loading…
       </div>
     );
   }
 
-  return (
-    <div className="space-y-6">
-      <PageHeader
-        title="Resource Dispatch & Assignment"
-        subtitle="Create real field teams from registered technicians and dispatch the nearest available crew by district."
-        actions={
-          <>
-            <button
-              disabled={saving || !incidentId || !teamId}
-              onClick={() => void dispatchAssignment()}
-              className="rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
-            >
-              {saving ? "Dispatching…" : "Assign Team"}
-            </button>
-            <button
-              onClick={() => {
-                const exportedAt = new Date().toLocaleString();
-                const lines = [
-                  `Generated at: ${exportedAt}`,
-                  "",
-                  ...(dispatchHistory.length
-                    ? dispatchHistory.map(
-                        (entry) =>
-                          `${entry.id} | Incident: ${entry.incident} | Team: ${entry.team} | ETA: ${entry.eta} | Time: ${entry.time} | Status: ${entry.status}`,
-                      )
-                    : ["No dispatch entries yet."]),
-                ];
-                void downloadBrandedPdf("dispatch-log.pdf", "Resource Dispatch Log", lines, {
-                  reportSubtitle: "Team assignments and dispatch history",
-                });
-              }}
-              className="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-semibold text-gray-700"
-            >
-              Export Dispatch Log
-            </button>
-          </>
-        }
-      />
-      {error ? <p className="text-sm font-medium text-red-600">{error}</p> : null}
+  const tabs: { id: Tab; label: string; icon: typeof Truck }[] = [
+    { id: "dispatch", label: "Dispatch", icon: Truck },
+    { id: "teams", label: "Teams & Technicians", icon: Users },
+    { id: "history", label: "History", icon: History },
+  ];
 
-      <div className="grid gap-4 md:grid-cols-4">
+  return (
+    <div className="space-y-5">
+      <PageHeader
+        title="Dispatch & Resources"
+        subtitle="Assign the nearest crew to open incidents. Manage teams under the Teams tab."
+      />
+
+      {error ? <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p> : null}
+      {success ? (
+        <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{success}</p>
+      ) : null}
+
+      {incompleteCount > 0 ? (
+        <p className="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+          <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+          {incompleteCount} technician(s) missing work address — fix in User Management.
+        </p>
+      ) : null}
+
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         {[
-          ["Available Crews", String(availableTeams.length), "Not on an open incident"],
-          ["Registered Teams", String(teams.length), "Persisted field teams"],
-          ["Technicians", String(technicians.length), "From user directory"],
-          ["Need Dispatch", String(unassignedCount), "Open & unassigned"],
-        ].map(([title, value, hint]) => (
-          <div key={title} className="rounded-xl border border-gray-200 bg-white p-4">
-            <p className="text-xs uppercase tracking-wide text-gray-500">{title}</p>
-            <p className="mt-1 text-2xl font-semibold text-gray-900">{value}</p>
-            <p className="text-xs text-gray-500">{hint}</p>
+          ["Unassigned", unassignedCount],
+          ["Available crews", availableTeams.length],
+          ["Teams", teams.length],
+          ["Ready techs", readyTechs.length],
+        ].map(([label, value]) => (
+          <div key={label} className="rounded-lg border border-gray-200 bg-white px-3 py-2">
+            <p className="text-[10px] font-medium uppercase tracking-wide text-gray-500">{label}</p>
+            <p className="text-xl font-semibold text-gray-900">{value}</p>
           </div>
         ))}
       </div>
 
-      <div className="grid gap-6 xl:grid-cols-[1.3fr_1.7fr]">
-        <SurfaceCard title="AI Dispatch Recommendation" subtitle="Nearest team by district, GPS distance, and technician region">
-          <div className="space-y-4">
-            <label className="block space-y-1 text-sm text-gray-700">
-              Incident to analyze
-              <select
-                value={incidentId}
-                onChange={(event) => setIncidentId(event.target.value)}
-                className="h-10 w-full rounded-lg border border-gray-300 px-3 text-sm"
-              >
-                {openIncidents.length === 0 ? <option value="">No open incidents</option> : null}
-                {openIncidents.map((incident) => (
-                  <option key={incident.id} value={incident.id}>
-                    {incident.id} — {incident.area} ({incident.priority})
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            {recommendationLoading ? (
-              <div className="flex items-center gap-2 rounded-lg border border-blue-100 bg-blue-50 p-4 text-sm text-blue-800">
-                <Loader2 className="h-4 w-4 animate-spin" />
-                Analyzing nearest crews for {selectedIncident?.area ?? "incident"}…
-              </div>
-            ) : recommendation ? (
-              <div className="space-y-3">
-                <div className="rounded-lg border border-blue-200 bg-blue-50 p-4">
-                  <div className="flex items-start gap-2">
-                    <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-blue-700" />
-                    <div>
-                      <p className="text-xs uppercase tracking-wide text-blue-700">Recommended team · {recommendation.confidenceScore}% match</p>
-                      <p className="mt-1 text-lg font-semibold text-blue-900">{recommendation.recommendedTeamName}</p>
-                      <p className="mt-1 text-sm text-blue-800">
-                        ETA ~{recommendation.etaMinutes} min · ~{recommendation.distanceKm} km from {recommendation.incidentDistrict}
-                      </p>
-                      <p className="mt-2 text-sm text-blue-900">{recommendation.reasoning}</p>
-                    </div>
-                  </div>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    onClick={applyRecommendation}
-                    className="rounded-lg border border-blue-300 bg-white px-3 py-2 text-sm font-semibold text-blue-700"
-                  >
-                    Use recommended team
-                  </button>
-                  <button
-                    type="button"
-                    disabled={saving}
-                    onClick={() => void dispatchAssignment(recommendation.recommendedTeamId)}
-                    className="rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50"
-                  >
-                    Dispatch recommended team
-                  </button>
-                </div>
-                {recommendation.alternatives.length > 0 ? (
-                  <div className="rounded-lg border border-gray-200 p-3">
-                    <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">Alternatives</p>
-                    <ul className="mt-2 space-y-2 text-sm text-gray-700">
-                      {recommendation.alternatives.map((alt) => (
-                        <li key={alt.teamId} className="flex flex-wrap items-center justify-between gap-2">
-                          <span>
-                            {alt.teamName} ({alt.baseDistrict}) — {alt.confidenceScore}% · ETA {alt.etaMinutes} min
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => setTeamId(alt.teamId)}
-                            className="text-xs font-semibold text-blue-600 hover:underline"
-                          >
-                            Select
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                ) : null}
-              </div>
-            ) : teams.length === 0 ? (
-              <p className="text-sm text-gray-600">Create at least one field team below to enable AI recommendations.</p>
-            ) : (
-              <p className="text-sm text-gray-600">Select an open incident to get a regional crew recommendation.</p>
-            )}
-
-            <div className="space-y-2">
-              {pendingPagination.paginatedItems.map((incident) => (
-                <button
-                  type="button"
-                  key={incident.id}
-                  onClick={() => setIncidentId(incident.id)}
-                  className={`flex w-full flex-wrap items-center justify-between gap-3 rounded-lg border p-3 text-left ${
-                    incident.id === incidentId ? "border-blue-300 bg-blue-50" : "border-gray-200"
-                  }`}
-                >
-                  <div>
-                    <p className="font-medium text-gray-900">
-                      {incident.id} · {incident.type}
-                    </p>
-                    <p className="text-sm text-gray-600">
-                      {incident.area} · {incident.affectedCustomers} customers · Assigned: {incident.assignedTo}
-                    </p>
-                  </div>
-                  <span className={`rounded-md px-2 py-1 text-xs font-medium ${priorityTone(incident.priority)}`}>{incident.priority}</span>
-                </button>
-              ))}
-              <ListPagination
-                page={pendingPagination.page}
-                totalPages={pendingPagination.totalPages}
-                totalItems={pendingPagination.totalItems}
-                pageSize={pendingPagination.pageSize}
-                onPageChange={pendingPagination.setPage}
-              />
-            </div>
-          </div>
-        </SurfaceCard>
-
-        <SurfaceCard title="Manual Team Assignment">
-          <div className="grid gap-4 md:grid-cols-2">
-            <label className="space-y-1 text-sm text-gray-700">
-              Incident
-              <select
-                value={incidentId}
-                onChange={(event) => setIncidentId(event.target.value)}
-                className="h-10 w-full rounded-lg border border-gray-300 px-3 text-sm"
-              >
-                {openIncidents.map((incident) => (
-                  <option key={incident.id} value={incident.id}>
-                    {incident.id} ({incident.priority})
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="space-y-1 text-sm text-gray-700">
-              Crew
-              <select
-                value={teamId}
-                onChange={(event) => setTeamId(event.target.value)}
-                className="h-10 w-full rounded-lg border border-gray-300 px-3 text-sm"
-              >
-                {teams.map((team) => (
-                  <option key={team.id} value={team.id}>
-                    {team.name} — {team.baseDistrict} ({team.status})
-                  </option>
-                ))}
-              </select>
-            </label>
-            <div className="rounded-lg border border-gray-200 bg-gray-50 p-3 text-sm text-gray-700 md:col-span-2">
-              <p className="font-medium text-gray-900">Assignment preview</p>
-              <p className="mt-1">
-                {selectedTeam?.name ?? "—"} ({selectedTeam?.baseDistrict ?? "—"}) → {selectedIncident?.area ?? "—"}:{" "}
-                <span className="font-semibold text-gray-900">{selectedTeam?.memberCount ?? 0} technicians</span>
-              </p>
-            </div>
-          </div>
+      <div className="flex flex-wrap gap-1 rounded-lg border border-gray-200 bg-gray-50 p-1">
+        {tabs.map(({ id, label, icon: Icon }) => (
           <button
-            disabled={saving || !incidentId || !teamId}
-            onClick={() => void dispatchAssignment()}
-            className="mt-4 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
+            key={id}
+            type="button"
+            onClick={() => setTab(id)}
+            className={`flex items-center gap-1.5 rounded-md px-3 py-2 text-sm font-medium transition ${
+              tab === id ? "bg-white text-[#003F7D] shadow-sm" : "text-gray-600 hover:text-gray-900"
+            }`}
           >
-            Assign team to incident
+            <Icon className="h-4 w-4" />
+            {label}
           </button>
-        </SurfaceCard>
+        ))}
       </div>
 
-      <div className="grid gap-6 xl:grid-cols-2">
-        <SurfaceCard title="Team management" subtitle="Teams are saved to the database and used for proximity dispatch">
-          {technicians.length === 0 ? (
-            <p className="mb-3 text-sm text-amber-700">
-              No technicians found. Register users with the Technician role and set their region (e.g. Nyagatare).
-            </p>
-          ) : null}
-          <div className="space-y-3">
-            <div className="grid gap-3 md:grid-cols-2">
-              <label className="space-y-1 text-sm text-gray-700">
-                Team name
-                <input
-                  value={teamNameInput}
-                  onChange={(event) => setTeamNameInput(event.target.value)}
-                  className="h-10 w-full rounded-lg border border-gray-300 px-3 text-sm"
-                  placeholder="e.g. Team East"
+      {tab === "dispatch" ? (
+        <div className="grid gap-5 lg:grid-cols-[1fr_1.1fr]">
+          <SurfaceCard title="Open incidents" subtitle="Select one to dispatch">
+            {openIncidents.length === 0 ? (
+              <p className="text-sm text-gray-500">No open incidents.</p>
+            ) : (
+              <div className="space-y-2">
+                {incidentPagination.paginatedItems.map((incident) => (
+                  <button
+                    key={incident.id}
+                    type="button"
+                    onClick={() => setIncidentId(incident.id)}
+                    className={`w-full rounded-lg border p-3 text-left transition ${
+                      incident.id === incidentId ? "border-[#005BAA] bg-[#EAF3FC]" : "border-gray-200 hover:bg-gray-50"
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <p className="text-sm font-semibold text-gray-900">{incident.id}</p>
+                        <p className="text-xs text-gray-600">
+                          {incident.area} · {incident.type}
+                        </p>
+                        <p className="mt-0.5 text-xs text-gray-500">
+                          {incident.assignedTo === "Unassigned" ? "Needs crew" : `Assigned: ${incident.assignedTo}`}
+                        </p>
+                      </div>
+                      <span className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium ${priorityTone(incident.priority)}`}>
+                        {incident.priority}
+                      </span>
+                    </div>
+                  </button>
+                ))}
+                <ListPagination
+                  page={incidentPagination.page}
+                  totalPages={incidentPagination.totalPages}
+                  totalItems={incidentPagination.totalItems}
+                  pageSize={incidentPagination.pageSize}
+                  onPageChange={incidentPagination.setPage}
                 />
-              </label>
-              <label className="space-y-1 text-sm text-gray-700">
-                Base district
-                <input
-                  list="rwanda-districts"
-                  value={teamDistrictInput}
-                  onChange={(event) => setTeamDistrictInput(event.target.value)}
-                  className="h-10 w-full rounded-lg border border-gray-300 px-3 text-sm"
-                  placeholder="e.g. Nyagatare"
-                />
-                <datalist id="rwanda-districts">
-                  {RWANDA_DISTRICTS.map((district) => (
-                    <option key={district} value={district} />
-                  ))}
-                </datalist>
-              </label>
-              <label className="space-y-1 text-sm text-gray-700">
-                Team lead
-                <select
-                  value={teamLeadIdInput}
-                  onChange={(event) => setTeamLeadIdInput(event.target.value)}
-                  className="h-10 w-full rounded-lg border border-gray-300 px-3 text-sm"
-                >
+              </div>
+            )}
+          </SurfaceCard>
+
+          <SurfaceCard title="Assign crew" subtitle={selectedIncident ? `${selectedIncident.id} · ${selectedIncident.area}` : "Pick an incident first"}>
+            {!selectedIncident ? (
+              <p className="text-sm text-gray-500">Select an incident from the list.</p>
+            ) : (
+              <div className="space-y-4">
+                {recommendationLoading ? (
+                  <div className="flex items-center gap-2 rounded-lg bg-blue-50 px-3 py-2 text-sm text-blue-800">
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Finding nearest crew…
+                  </div>
+                ) : recommendation ? (
+                  <div className="rounded-lg border border-blue-200 bg-blue-50 p-3">
+                    <div className="flex items-start gap-2">
+                      <Sparkles className="mt-0.5 h-4 w-4 text-blue-700" />
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs font-medium text-blue-700">AI pick · {recommendation.confidenceScore}% match</p>
+                        <p className="font-semibold text-blue-900">{recommendation.recommendedTeamName}</p>
+                        <p className="text-xs text-blue-800">
+                          ETA ~{recommendation.etaMinutes} min · ~{recommendation.distanceKm} km
+                        </p>
+                        <button
+                          type="button"
+                          disabled={saving}
+                          onClick={() => {
+                            setTeamId(recommendation.recommendedTeamId);
+                            void dispatch(recommendation.recommendedTeamId);
+                          }}
+                          className="mt-2 rounded-md bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
+                        >
+                          Assign AI pick
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ) : teams.length === 0 ? (
+                  <p className="text-sm text-gray-600">Create a team first (Teams tab).</p>
+                ) : null}
+
+                <label className="block space-y-1">
+                  <span className="text-xs font-medium text-gray-700">Or choose crew manually</span>
+                  <select value={teamId} onChange={(e) => setTeamId(e.target.value)} className={inputClass}>
+                    {teams.length === 0 ? <option value="">No teams</option> : null}
+                    {teams.map((team) => (
+                      <option key={team.id} value={team.id}>
+                        {team.name} · {team.baseDistrict} ({team.status})
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                {selectedTeam ? (
+                  <p className="text-xs text-gray-600">
+                    {selectedTeam.name} → {selectedIncident.area} · {selectedTeam.memberCount} technicians · Lead: {selectedTeam.leadName}
+                  </p>
+                ) : null}
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={saving || !teamId}
+                    onClick={() => void dispatch()}
+                    className="rounded-md bg-[#005BAA] px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
+                  >
+                    {saving ? "Assigning…" : "Assign crew"}
+                  </button>
+                  {selectedIncident?.assignedTo !== "Unassigned" ? (
+                    <span className="text-[11px] text-gray-500">Current: {selectedIncident.assignedTo}</span>
+                  ) : null}
+                </div>
+
+                {teams.length === 0 ? (
+                  <button type="button" onClick={() => setTab("teams")} className="text-xs font-medium text-[#005BAA] hover:underline">
+                    Go to Teams tab to create a crew →
+                  </button>
+                ) : null}
+              </div>
+            )}
+          </SurfaceCard>
+        </div>
+      ) : null}
+
+      {tab === "teams" ? (
+        <div className="grid gap-5 xl:grid-cols-2">
+          <SurfaceCard
+            title={editingTeamId ? "Edit team" : "New team"}
+            subtitle="Technicians need a work address (set when invited)"
+            right={
+              editingTeamId ? (
+                <button type="button" onClick={resetTeamForm} className="text-xs font-medium text-gray-600 hover:underline">
+                  Cancel edit
+                </button>
+              ) : null
+            }
+          >
+            <div className="space-y-3">
+              {tab === "teams" && success && !error ? (
+                <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs text-emerald-800">{success}</p>
+              ) : null}
+              <div className="grid grid-cols-2 gap-2">
+                <label className="space-y-1">
+                  <span className="text-xs text-gray-600">Team name</span>
+                  <input value={teamName} onChange={(e) => setTeamName(e.target.value)} className={inputClass} placeholder="Team East" />
+                </label>
+                <label className="space-y-1">
+                  <span className="text-xs text-gray-600">Base district</span>
+                  <input list="team-districts" value={teamDistrict} onChange={(e) => setTeamDistrict(e.target.value)} className={inputClass} placeholder="Nyagatare" />
+                  <datalist id="team-districts">
+                    {RWANDA_DISTRICTS.map((d) => (
+                      <option key={d} value={d} />
+                    ))}
+                  </datalist>
+                </label>
+              </div>
+
+              <label className="block space-y-1">
+                <span className="text-xs text-gray-600">Team lead</span>
+                <select value={teamLeadId} onChange={(e) => pickLead(e.target.value)} className={inputClass}>
                   <option value="">Select lead</option>
-                  {technicians.map((member) => (
-                    <option key={member.id} value={member.id}>
-                      {member.name} ({member.region})
+                  {readyTechs.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.name} · {techWorkAddress(t)}
                     </option>
                   ))}
                 </select>
               </label>
-              <div className="rounded-lg border border-gray-200 bg-gray-50 p-3 text-sm text-gray-700">
-                <p className="font-medium text-gray-900">Members selected</p>
-                <p className="mt-1">{teamMemberIdsInput.length + (teamLeadIdInput ? 1 : 0)} technicians</p>
-              </div>
-            </div>
 
-            <div className="rounded-lg border border-gray-200 p-3">
-              <p className="text-sm font-medium text-gray-900">Team members</p>
-              <div className="mt-2 grid gap-2 md:grid-cols-2">
-                {staffPagination.paginatedItems.map((member) => (
-                  <label key={member.id} className="flex items-center gap-2 rounded-md border border-gray-200 p-2 text-sm">
-                    <input
-                      type="checkbox"
-                      checked={teamMemberIdsInput.includes(member.id) || teamLeadIdInput === member.id}
-                      onChange={(event) => {
-                        if (event.target.checked) {
-                          setTeamMemberIdsInput((current) => [...current, member.id]);
-                          if (!teamLeadIdInput) setTeamLeadIdInput(member.id);
-                        } else {
-                          setTeamMemberIdsInput((current) => current.filter((id) => id !== member.id));
-                          if (teamLeadIdInput === member.id) setTeamLeadIdInput("");
-                        }
-                      }}
-                    />
-                    <span>
-                      {member.name}{" "}
-                      <span className="text-gray-500">
-                        ({member.region}) · {member.department}
-                      </span>
-                    </span>
-                  </label>
-                ))}
+              <div>
+                <p className="text-xs font-medium text-gray-700">Members</p>
+                <div className="mt-1 max-h-40 space-y-1 overflow-y-auto rounded-lg border border-gray-200 p-2">
+                  {readyTechs.length === 0 ? (
+                    <p className="text-xs text-amber-700">No dispatch-ready technicians.</p>
+                  ) : (
+                    readyTechs.map((t) => (
+                      <label key={t.id} className="flex items-center gap-2 text-xs">
+                        <input
+                          type="checkbox"
+                          checked={teamMemberIds.includes(t.id) || teamLeadId === t.id}
+                          onChange={(e) => {
+                            if (e.target.checked) {
+                              setTeamMemberIds((ids) => [...ids, t.id]);
+                              if (!teamLeadId) pickLead(t.id);
+                            } else {
+                              setTeamMemberIds((ids) => ids.filter((id) => id !== t.id));
+                              if (teamLeadId === t.id) setTeamLeadId("");
+                            }
+                          }}
+                        />
+                        <span>
+                          {t.name} · {techWorkAddress(t)}
+                        </span>
+                      </label>
+                    ))
+                  )}
+                </div>
               </div>
+
+              <button type="button" disabled={saving} onClick={() => void saveTeam()} className="rounded-lg bg-[#005BAA] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
+                {saving ? "Saving…" : editingTeamId ? "Update team" : "Create team"}
+              </button>
+            </div>
+          </SurfaceCard>
+
+          <div className="space-y-5">
+            <SurfaceCard title="Technicians" subtitle={`${readyTechs.length} ready · ${technicians.length} total`}>
+              {technicians.length === 0 ? (
+                <p className="text-sm text-gray-500">Invite technicians in User Management.</p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-gray-200 text-gray-500">
+                        <th className="pb-2 pr-2 font-medium">Name</th>
+                        <th className="pb-2 pr-2 font-medium">Work address</th>
+                        <th className="pb-2 font-medium">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {technicians.map((t) => (
+                        <tr key={t.id} className="border-b border-gray-100">
+                          <td className="py-2 pr-2">
+                            <p className="font-medium text-gray-900">{t.name}</p>
+                          </td>
+                          <td className="py-2 pr-2 text-gray-700">{techWorkAddress(t) || "—"}</td>
+                          <td className="py-2">
+                            <span className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${isReady(t) ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-800"}`}>
+                              {isReady(t) ? "Ready" : "Incomplete"}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </SurfaceCard>
+
+            <SurfaceCard title="Saved teams" subtitle={`${availableTeams.length} available`}>
+              {teams.length === 0 ? (
+                <p className="text-sm text-gray-500">No teams yet.</p>
+              ) : (
+                <div className="space-y-2">
+                  {teamsPagination.paginatedItems.map((team) => (
+                    <div key={team.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-gray-200 p-3">
+                      <div>
+                        <p className="text-sm font-semibold text-gray-900">{team.name}</p>
+                        <p className="text-xs text-gray-600">
+                          {team.baseDistrict} · Lead: {team.leadName} · {team.memberCount} members
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${statusColor(team.status)}`}>{team.status}</span>
+                        <button type="button" onClick={() => startEditTeam(team.id)} className="text-xs font-medium text-[#005BAA] hover:underline">
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setDeleteTeamTarget(team)}
+                          className="text-xs font-medium text-red-600 hover:underline"
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                  <ListPagination
+                    page={teamsPagination.page}
+                    totalPages={teamsPagination.totalPages}
+                    totalItems={teamsPagination.totalItems}
+                    pageSize={teamsPagination.pageSize}
+                    onPageChange={teamsPagination.setPage}
+                  />
+                </div>
+              )}
+            </SurfaceCard>
+          </div>
+        </div>
+      ) : null}
+
+      {tab === "history" ? (
+        <SurfaceCard
+          title="Dispatch history"
+          subtitle="Recent assignments"
+          right={
+            <button type="button" onClick={exportLog} className="text-xs font-medium text-[#005BAA] hover:underline">
+              Export PDF
+            </button>
+          }
+        >
+          {dispatchHistory.length === 0 ? (
+            <p className="text-sm text-gray-500">No dispatches yet.</p>
+          ) : (
+            <div className="space-y-2">
+              {historyPagination.paginatedItems.map((entry) => (
+                <div key={entry.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-gray-200 px-3 py-2">
+                  <div>
+                    <p className="text-sm font-medium text-gray-900">
+                      {entry.incident} → {entry.team}
+                    </p>
+                    <p className="text-xs text-gray-500">
+                      {entry.id} · ETA {entry.eta} · {entry.time}
+                    </p>
+                  </div>
+                  <span className="rounded bg-blue-100 px-2 py-0.5 text-[10px] font-medium text-blue-700">{entry.status}</span>
+                </div>
+              ))}
               <ListPagination
-                page={staffPagination.page}
-                totalPages={staffPagination.totalPages}
-                totalItems={staffPagination.totalItems}
-                pageSize={staffPagination.pageSize}
-                onPageChange={staffPagination.setPage}
+                page={historyPagination.page}
+                totalPages={historyPagination.totalPages}
+                totalItems={historyPagination.totalItems}
+                pageSize={historyPagination.pageSize}
+                onPageChange={historyPagination.setPage}
               />
             </div>
-
-            <div className="flex flex-wrap gap-2">
-              <button
-                disabled={saving}
-                onClick={() => void saveTeam()}
-                className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
-              >
-                {editingTeamId ? "Update team" : "Create team"}
-              </button>
-              <button onClick={resetTeamForm} className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-700">
-                Clear
-              </button>
-            </div>
-          </div>
+          )}
         </SurfaceCard>
+      ) : null}
 
-        <SurfaceCard title="Field teams">
-          <div className="space-y-3">
-            {teamsPagination.paginatedItems.map((team) => (
-              <article key={team.id} className="rounded-lg border border-gray-200 p-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="font-semibold text-gray-900">{team.name}</h3>
-                  <span className={`rounded-full px-2 py-1 text-xs font-medium ${statusColor(team.status)}`}>{team.status}</span>
-                </div>
-                <p className="mt-1 text-sm text-gray-700">
-                  Lead: {team.leadName} · Base: {team.baseDistrict}
-                </p>
-                <p className="mt-1 text-sm text-gray-700">Members: {team.memberNames.join(", ") || "None"}</p>
-                <div className="mt-3 flex gap-2">
-                  <button
-                    onClick={() => startEditTeam(team.id)}
-                    className="rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-semibold text-gray-700"
-                  >
-                    Edit
-                  </button>
-                  <button
-                    onClick={() => void deleteTeam(team.id)}
-                    className="rounded-lg border border-red-300 px-3 py-1.5 text-xs font-semibold text-red-700"
-                  >
-                    Delete
-                  </button>
-                </div>
-              </article>
-            ))}
-            <ListPagination
-              page={teamsPagination.page}
-              totalPages={teamsPagination.totalPages}
-              totalItems={teamsPagination.totalItems}
-              pageSize={teamsPagination.pageSize}
-              onPageChange={teamsPagination.setPage}
-            />
-            {teams.length === 0 ? (
-              <p className="text-sm text-gray-500">No teams yet. Create a team with a base district near your coverage area.</p>
-            ) : null}
-          </div>
-        </SurfaceCard>
-      </div>
-
-      <SurfaceCard title="Dispatch history">
-        <div className="space-y-3">
-          {dispatchPagination.paginatedItems.map((entry) => (
-            <div key={entry.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-gray-200 p-4">
-              <div>
-                <p className="font-medium text-gray-900">
-                  {entry.id} · {entry.incident}
-                </p>
-                <p className="text-sm text-gray-600">
-                  {entry.team} · ETA {entry.eta} · {entry.time}
-                </p>
-              </div>
-              <span className="rounded-md bg-blue-100 px-2 py-1 text-xs font-medium text-blue-700">{entry.status}</span>
-            </div>
-          ))}
-          <ListPagination
-            page={dispatchPagination.page}
-            totalPages={dispatchPagination.totalPages}
-            totalItems={dispatchPagination.totalItems}
-            pageSize={dispatchPagination.pageSize}
-            onPageChange={dispatchPagination.setPage}
-          />
-          {dispatchHistory.length === 0 ? <p className="text-sm text-gray-500">No dispatch assignments yet.</p> : null}
-        </div>
-      </SurfaceCard>
+      <AlertDialog open={Boolean(deleteTeamTarget)} onOpenChange={(open) => !open && !deletingTeam && setDeleteTeamTarget(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete team?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {deleteTeamTarget ? (
+                <>
+                  Are you sure you want to delete <span className="font-semibold text-gray-900">{deleteTeamTarget.name}</span>?
+                  This removes the crew from dispatch ({deleteTeamTarget.memberCount} member
+                  {deleteTeamTarget.memberCount === 1 ? "" : "s"}). This cannot be undone.
+                </>
+              ) : null}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deletingTeam}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={deletingTeam || !deleteTeamTarget}
+              className="bg-red-600 hover:bg-red-700"
+              onClick={(event) => {
+                event.preventDefault();
+                void confirmDeleteTeam();
+              }}
+            >
+              {deletingTeam ? "Deleting…" : "Delete team"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

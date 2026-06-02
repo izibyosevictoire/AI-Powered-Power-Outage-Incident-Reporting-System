@@ -23,6 +23,15 @@ public class AdminUpdateUserRequest {
     @Size(max = 32)
     private String role;
 
+    @Size(max = 120)
+    private String region;
+
+    @Size(max = 120)
+    private String department;
+
+    @Size(max = 250)
+    private String address;
+
     public String getFullName() {
         return fullName;
     }
@@ -53,5 +62,29 @@ public class AdminUpdateUserRequest {
 
     public void setRole(String role) {
         this.role = role;
+    }
+
+    public String getRegion() {
+        return region;
+    }
+
+    public void setRegion(String region) {
+        this.region = region;
+    }
+
+    public String getDepartment() {
+        return department;
+    }
+
+    public void setDepartment(String department) {
+        this.department = department;
+    }
+
+    public String getAddress() {
+        return address;
+    }
+
+    public void setAddress(String address) {
+        this.address = address;
     }
 }

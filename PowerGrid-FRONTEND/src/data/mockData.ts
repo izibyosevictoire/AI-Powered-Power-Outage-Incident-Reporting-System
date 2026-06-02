@@ -1,17 +1,17 @@
 import type { Incident, NavItem, UserRole } from "../types/app";
 
 export const NAV_ITEMS: NavItem[] = [
-  { path: "/dashboard", label: "Dashboard", roles: ["customer", "technician", "supervisor", "administrator"] },
-  { path: "/incidents", label: "Incidents", roles: ["customer", "technician", "supervisor", "administrator"] },
-  { path: "/map", label: "Outage Map", roles: ["customer", "technician", "supervisor", "administrator"] },
-  { path: "/reports", label: "Overall Reports", roles: ["administrator"] },
-  { path: "/analytics", label: "Analytics", roles: ["administrator"] },
-  { path: "/predictive", label: "Predictive Analytics", roles: ["administrator"] },
-  { path: "/resources", label: "Dispatch & Resources", roles: ["supervisor", "administrator"] },
-  { path: "/knowledge", label: "Knowledge Base", roles: ["customer"] },
-  { path: "/users", label: "User Management", roles: ["administrator"] },
-  { path: "/access-control", label: "Access Control", roles: ["administrator"] },
-  { path: "/security-audit", label: "Security & Audit", roles: ["administrator"] },
+  { path: "/dashboard", label: "Dashboard", roles: ["customer", "technician", "supervisor", "administrator"], permission: "dashboard.view" },
+  { path: "/incidents", label: "Incidents", roles: ["customer", "technician", "supervisor", "administrator"], permission: "incident.track" },
+  { path: "/map", label: "Outage Map", roles: ["customer", "technician", "supervisor", "administrator"], permission: "dashboard.view" },
+  { path: "/reports", label: "Overall Reports", roles: ["supervisor", "administrator"], permission: "reports.overall.generate" },
+  { path: "/analytics", label: "Analytics", roles: ["supervisor", "administrator"], permission: "reports.operational.generate" },
+  { path: "/predictive", label: "Predictive Analytics", roles: ["supervisor", "administrator"], permission: "reports.operational.generate" },
+  { path: "/resources", label: "Dispatch & Resources", roles: ["supervisor", "administrator"], permission: "teams.manage" },
+  { path: "/knowledge", label: "Knowledge Base", roles: ["customer"], permission: "knowledge.read" },
+  { path: "/users", label: "User Management", roles: ["administrator"], permission: "users.manage" },
+  { path: "/access-control", label: "Access Control", roles: ["administrator"], permission: "roles.permissions.assign" },
+  { path: "/security-audit", label: "Security & Audit", roles: ["administrator"], permission: "audit.view" },
   { path: "/settings", label: "Settings", roles: ["customer", "technician", "supervisor", "administrator"] },
 ];
 
@@ -83,41 +83,9 @@ export const INCIDENTS: Incident[] = [
   },
 ];
 
-export function statsByRole(role: UserRole) {
-  type RoleStat = { title: string; value: string; hint: string; tone: "blue" | "green" | "red" | "orange" | "purple" | "slate" };
-
-  if (role === "customer") {
-    const stats: RoleStat[] = [
-      { title: "Active Outages", value: "12", hint: "-3 from yesterday", tone: "red" },
-      { title: "Resolved Today", value: "28", hint: "+15% from yesterday", tone: "green" },
-      { title: "My Reports", value: "3", hint: "Active incidents", tone: "blue" },
-      { title: "Avg Resolution", value: "2.5 hrs", hint: "For my area", tone: "purple" },
-    ];
-    return stats;
+export function incidentsForRole(incidents: Incident[], role: UserRole, email?: string) {
+  if (role === "customer" && email) {
+    return incidents.filter((i) => i.reporterEmail.toLowerCase() === email.toLowerCase());
   }
-  if (role === "technician") {
-    const stats: RoleStat[] = [
-      { title: "Active Outages", value: "12", hint: "-3 from yesterday", tone: "red" },
-      { title: "Resolved Today", value: "28", hint: "+15% from yesterday", tone: "green" },
-      { title: "Assigned to Me", value: "5", hint: "Pending tasks", tone: "blue" },
-      { title: "Completed Today", value: "8", hint: "+2 from yesterday", tone: "purple" },
-    ];
-    return stats;
-  }
-  if (role === "supervisor") {
-    const stats: RoleStat[] = [
-      { title: "Active Outages", value: "12", hint: "-3 from yesterday", tone: "red" },
-      { title: "Resolved Today", value: "28", hint: "+15% from yesterday", tone: "green" },
-      { title: "Team Performance", value: "92%", hint: "+5% this week", tone: "blue" },
-      { title: "Active Teams", value: "6", hint: "In the field", tone: "purple" },
-    ];
-    return stats;
-  }
-  const stats: RoleStat[] = [
-    { title: "Active Outages", value: "12", hint: "-3 from yesterday", tone: "red" },
-    { title: "Resolved Today", value: "28", hint: "+15% from yesterday", tone: "green" },
-    { title: "System Health", value: "98%", hint: "All systems operational", tone: "blue" },
-    { title: "Total Users", value: "342", hint: "+12 this month", tone: "purple" },
-  ];
-  return stats;
+  return incidents;
 }

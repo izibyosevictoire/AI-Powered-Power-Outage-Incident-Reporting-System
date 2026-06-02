@@ -2,6 +2,7 @@ package com.powergrid.auth.dto;
 
 import com.powergrid.auth.model.UserRole;
 
+import java.util.List;
 import java.util.UUID;
 
 public class AuthResponse {
@@ -14,6 +15,7 @@ public class AuthResponse {
     private String region;
     private Boolean emailVerified;
     private Boolean mustChangePassword;
+    private List<String> permissions;
 
     public AuthResponse(
             UUID userId,
@@ -24,7 +26,8 @@ public class AuthResponse {
             String department,
             String region,
             Boolean emailVerified,
-            Boolean mustChangePassword
+            Boolean mustChangePassword,
+            List<String> permissions
     ) {
         this.userId = userId;
         this.fullName = fullName;
@@ -35,6 +38,15 @@ public class AuthResponse {
         this.region = region;
         this.emailVerified = emailVerified;
         this.mustChangePassword = mustChangePassword;
+        this.permissions = permissions;
+    }
+
+    public List<String> getPermissions() {
+        return permissions;
+    }
+
+    public void setPermissions(List<String> permissions) {
+        this.permissions = permissions;
     }
 
     public Boolean getMustChangePassword() {

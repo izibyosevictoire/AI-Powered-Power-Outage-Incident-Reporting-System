@@ -7,6 +7,7 @@ import {
   DialogTitle,
 } from "../../app/components/ui/dialog";
 import { createUserByAdminApi, type AdminAssignableRole } from "../../lib/adminApi";
+import { RWANDA_DISTRICTS } from "../../lib/rwandaMap";
 
 type AddUserDialogProps = {
   open: boolean;
@@ -25,14 +26,18 @@ export function AddUserDialog({ open, onOpenChange, onCreated }: AddUserDialogPr
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [role, setRole] = useState<AdminAssignableRole>("technician");
+  const [workAddress, setWorkAddress] = useState("");
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const isTechnician = role === "technician";
 
   const resetForm = () => {
     setFullName("");
     setEmail("");
     setPhone("");
     setRole("technician");
+    setWorkAddress("");
     setError("");
   };
 
@@ -46,11 +51,11 @@ export function AddUserDialog({ open, onOpenChange, onCreated }: AddUserDialogPr
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="gap-4 p-5 sm:max-w-sm">
+      <DialogContent className="gap-4 p-5 sm:max-w-md">
         <DialogHeader className="space-y-1 text-left">
           <DialogTitle className="text-lg font-semibold text-gray-900">Invite user</DialogTitle>
           <DialogDescription className="text-xs text-gray-500">
-            A temporary password is emailed; they set a new one on first sign-in.
+            A temporary password is emailed; they set a new one on first sign-in. Technicians need a work address for AI crew dispatch.
           </DialogDescription>
         </DialogHeader>
 
@@ -60,6 +65,10 @@ export function AddUserDialog({ open, onOpenChange, onCreated }: AddUserDialogPr
           onSubmit={async (event) => {
             event.preventDefault();
             setError("");
+            if (isTechnician && !workAddress.trim()) {
+              setError("Work address is required for technicians.");
+              return;
+            }
             setIsSubmitting(true);
             try {
               const response = await createUserByAdminApi({
@@ -67,6 +76,7 @@ export function AddUserDialog({ open, onOpenChange, onCreated }: AddUserDialogPr
                 email: email.trim(),
                 phone: phone.trim(),
                 role,
+                region: workAddress.trim(),
               });
               onCreated(response.message);
               handleOpenChange(false);
@@ -88,14 +98,12 @@ export function AddUserDialog({ open, onOpenChange, onCreated }: AddUserDialogPr
               </label>
               <input
                 id="pg-invite-name"
-                name="pg-invite-name"
                 required
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 className={inputClass}
                 placeholder="Jane Uwase"
                 autoComplete="off"
-                data-1p-ignore
               />
             </div>
 
@@ -105,7 +113,6 @@ export function AddUserDialog({ open, onOpenChange, onCreated }: AddUserDialogPr
               </label>
               <input
                 id="pg-invite-email"
-                name="pg-invite-email"
                 type="email"
                 required
                 value={email}
@@ -113,7 +120,6 @@ export function AddUserDialog({ open, onOpenChange, onCreated }: AddUserDialogPr
                 className={inputClass}
                 placeholder="name@company.com"
                 autoComplete="off"
-                data-1p-ignore
               />
             </div>
 
@@ -123,7 +129,6 @@ export function AddUserDialog({ open, onOpenChange, onCreated }: AddUserDialogPr
               </label>
               <input
                 id="pg-invite-phone"
-                name="pg-invite-phone"
                 type="tel"
                 required
                 value={phone}
@@ -131,7 +136,6 @@ export function AddUserDialog({ open, onOpenChange, onCreated }: AddUserDialogPr
                 className={inputClass}
                 placeholder="+250 7XX XXX XXX"
                 autoComplete="off"
-                data-1p-ignore
               />
             </div>
 
@@ -141,7 +145,6 @@ export function AddUserDialog({ open, onOpenChange, onCreated }: AddUserDialogPr
               </label>
               <select
                 id="pg-invite-role"
-                name="pg-invite-role"
                 value={role}
                 onChange={(e) => setRole(e.target.value as AdminAssignableRole)}
                 className={inputClass}
@@ -153,6 +156,29 @@ export function AddUserDialog({ open, onOpenChange, onCreated }: AddUserDialogPr
                 ))}
               </select>
             </div>
+
+            {isTechnician ? (
+              <div className="col-span-2 space-y-1">
+                <label htmlFor="pg-invite-work-address" className="text-xs font-medium text-gray-700">
+                  Work address <span className="text-red-600">*</span>
+                </label>
+                <input
+                  id="pg-invite-work-address"
+                  list="pg-invite-districts"
+                  required
+                  value={workAddress}
+                  onChange={(e) => setWorkAddress(e.target.value)}
+                  className={inputClass}
+                  placeholder="e.g. Nyagatare"
+                />
+                <datalist id="pg-invite-districts">
+                  {RWANDA_DISTRICTS.map((district) => (
+                    <option key={district} value={district} />
+                  ))}
+                </datalist>
+                <p className="text-[11px] text-gray-500">Used by AI dispatch to recommend the nearest crew.</p>
+              </div>
+            ) : null}
           </div>
 
           <div className="flex gap-2 pt-1">

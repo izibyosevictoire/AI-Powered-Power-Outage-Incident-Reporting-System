@@ -31,6 +31,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.security.SecureRandom;
 import java.util.Random;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -40,6 +41,7 @@ public class AuthService {
     private static final Logger log = LoggerFactory.getLogger(AuthService.class);
 
     private final AppUserRepository userRepository;
+    private final GovernanceService governanceService;
     private final JavaMailSender mailSender;
     private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
     private final ObjectMapper objectMapper = new ObjectMapper();
@@ -55,6 +57,7 @@ public class AuthService {
 
     public AuthService(
             AppUserRepository userRepository,
+            GovernanceService governanceService,
             JavaMailSender mailSender,
             @Value("${app.auth.email-verification.enabled:true}") boolean emailVerificationEnabled,
             @Value("${app.auth.email.dev-log-only:false}") boolean devLogOnlyEmail,
@@ -63,6 +66,7 @@ public class AuthService {
             @Value("${app.auth.email-verification.from-name:PowerGrid}") String fromDisplayName
     ) {
         this.userRepository = userRepository;
+        this.governanceService = governanceService;
         this.mailSender = mailSender;
         this.emailVerificationEnabled = emailVerificationEnabled;
         this.devLogOnlyEmail = devLogOnlyEmail;
@@ -105,9 +109,15 @@ public class AuthService {
     }
 
     public AuthResponse login(LoginRequest request) {
-        AppUser user = userRepository.findByEmailIgnoreCase(request.getEmail().trim())
-                .orElseThrow(() -> new IllegalArgumentException("Invalid email or password."));
+        String email = request.getEmail().trim().toLowerCase(Locale.ROOT);
+        Optional<AppUser> found = userRepository.findByEmailIgnoreCase(email);
+        if (found.isEmpty()) {
+            governanceService.recordFailedLogin(email);
+            throw new IllegalArgumentException("Invalid email or password.");
+        }
+        AppUser user = found.get();
         if (!passwordEncoder.matches(request.getPassword(), user.getPasswordHash())) {
+            governanceService.recordFailedLogin(email);
             throw new IllegalArgumentException("Invalid email or password.");
         }
         if (emailVerificationEnabled
@@ -115,6 +125,7 @@ public class AuthService {
                 && !Boolean.TRUE.equals(user.getMustChangePassword())) {
             throw new IllegalArgumentException("Please verify your email before logging in.");
         }
+        governanceService.recordSuccessfulLogin(user);
         return toAuthResponse(user);
     }
 
@@ -186,7 +197,7 @@ public class AuthService {
         user.setPasswordHash(passwordEncoder.encode(newPassword));
         userRepository.save(user);
         resetPasswordByEmail.remove(email);
-        appendSettingsAudit(user.getEmail(), "Reset password via forgot-password flow.");
+        appendSettingsAudit(user, "Reset password via forgot-password flow.");
         return Map.of("message", "Password reset successfully.");
     }
 
@@ -226,8 +237,12 @@ public class AuthService {
         user.setPasswordHash(passwordEncoder.encode(temporaryPassword));
         user.setRole(normalizeAdminAssignableRole(request.getRole()));
         user.setPhone(request.getPhone().trim());
-        user.setDepartment(null);
-        user.setRegion(null);
+        user.setDepartment(trimOptional(request.getDepartment()));
+        user.setRegion(trimOptional(request.getRegion()));
+        user.setAddress(trimOptional(request.getAddress()));
+        if (user.getRole() == UserRole.STAFF) {
+            requireTechnicianLocation(user.getRegion());
+        }
         user.setEmailVerified(false);
         user.setEmailVerificationCode(null);
         user.setEmailVerificationExpiresAt(null);
@@ -241,7 +256,14 @@ public class AuthService {
             userRepository.delete(savedUser);
             throw mailError;
         }
-        appendSettingsAudit(admin.getEmail(), "Created user account for " + savedUser.getEmail() + " (" + toDisplayRole(savedUser.getRole()) + ").");
+        appendSettingsAudit(admin, "Created user account for " + savedUser.getEmail() + " (" + toDisplayRole(savedUser.getRole()) + ").");
+        governanceService.recordEvent(
+                admin.getFullName(),
+                admin.getEmail(),
+                "Created user " + savedUser.getEmail() + " (" + toDisplayRole(savedUser.getRole()) + ")",
+                "User Management",
+                "medium"
+        );
 
         Map<String, String> response = new LinkedHashMap<>();
         String inviteMessage = devLogOnlyEmail
@@ -279,7 +301,7 @@ public class AuthService {
 
         user.setPasswordHash(passwordEncoder.encode(newPassword));
         user.setMustChangePassword(false);
-        appendSettingsAudit(user.getEmail(), "Completed first-login password change.");
+        appendSettingsAudit(user, "Completed first-login password change.");
 
         Map<String, String> response = new LinkedHashMap<>();
         response.put("email", user.getEmail());
@@ -377,6 +399,9 @@ public class AuthService {
         user.setFullName(request.getFullName().trim());
         user.setEmail(normalizedEmail);
         user.setPhone(request.getPhone().trim());
+        user.setDepartment(trimOptional(request.getDepartment()));
+        user.setRegion(trimOptional(request.getRegion()));
+        user.setAddress(trimOptional(request.getAddress()));
 
         if (user.getRole() == UserRole.ADMINISTRATOR) {
             if (!toDisplayRole(UserRole.ADMINISTRATOR).equalsIgnoreCase(request.getRole().trim())) {
@@ -385,9 +410,19 @@ public class AuthService {
         } else {
             user.setRole(normalizeAdminAssignableRole(request.getRole()));
         }
+        if (user.getRole() == UserRole.STAFF) {
+            requireTechnicianLocation(user.getRegion());
+        }
 
         AppUser saved = userRepository.save(user);
-        appendSettingsAudit(admin.getEmail(), "Updated user " + saved.getEmail() + ".");
+        appendSettingsAudit(admin, "Updated user " + saved.getEmail() + ".");
+        governanceService.recordEvent(
+                admin.getFullName(),
+                admin.getEmail(),
+                "Updated user " + saved.getEmail(),
+                "User Management",
+                "normal"
+        );
         return toUserRow(saved);
     }
 
@@ -404,7 +439,14 @@ public class AuthService {
         }
 
         userRepository.delete(user);
-        appendSettingsAudit(admin.getEmail(), "Deleted user account " + user.getEmail() + ".");
+        appendSettingsAudit(admin, "Deleted user account " + user.getEmail() + ".");
+        governanceService.recordEvent(
+                admin.getFullName(),
+                admin.getEmail(),
+                "Deleted user " + user.getEmail(),
+                "User Management",
+                "high"
+        );
         return Map.of("message", "User deleted successfully.");
     }
 
@@ -418,65 +460,26 @@ public class AuthService {
         row.put("status", "Active");
         row.put("department", user.getDepartment() == null ? "N/A" : user.getDepartment());
         row.put("region", user.getRegion() == null ? "N/A" : user.getRegion());
+        row.put("address", user.getAddress() == null ? "" : user.getAddress());
         return row;
     }
 
-    public Map<String, Object> accessControlData() {
-        List<String> roles = List.of("Administrator", "Supervisor", "Technician", "Customer");
-        List<Map<String, Object>> permissions = List.of(
-                permission("Dashboard", "dashboard.view", List.of(1, 1, 1, 1)),
-                permission("Report Incident + Attach Evidence", "incident.create_with_evidence", List.of(1, 1, 0, 1)),
-                permission("Track Incident Status", "incident.track", List.of(1, 1, 1, 1)),
-                permission("Receive Notifications", "incident.notifications", List.of(1, 1, 1, 1)),
-                permission("Knowledge Base Access", "knowledge.read", List.of(1, 1, 1, 1)),
-                permission("Assign Incident to Technician", "incident.assign", List.of(1, 1, 0, 0)),
-                permission("View Assigned Incidents", "incident.assigned.view", List.of(1, 1, 1, 0)),
-                permission("Update Incident Status", "incident.status.update", List.of(1, 1, 1, 0)),
-                permission("Add Resolution Notes", "incident.resolution_notes.add", List.of(1, 1, 1, 0)),
-                permission("Manage Technicians", "technician.manage", List.of(1, 1, 0, 0)),
-                permission("Team / Technician Performance", "technician.performance.view", List.of(1, 1, 0, 0)),
-                permission("SLA Compliance Monitoring", "sla.monitor", List.of(1, 1, 0, 0)),
-                permission("Generate Operational Reports", "reports.operational.generate", List.of(1, 1, 0, 0)),
-                permission("Manage Teams", "teams.manage", List.of(1, 0, 0, 0)),
-                permission("Generate Overall Reports", "reports.overall.generate", List.of(1, 0, 0, 0)),
-                permission("User Administration", "users.manage", List.of(1, 0, 0, 0)),
-                permission("Role & Permission Assignment", "roles.permissions.assign", List.of(1, 0, 0, 0)),
-                permission("Security & Audit Analytics", "audit.view", List.of(1, 0, 0, 0))
-        );
-
-        Map<String, Object> response = new LinkedHashMap<>();
-        response.put("roles", roles);
-        response.put("permissions", permissions);
-        response.put("users", listUsersForInternalUse());
-        return response;
+    public Map<String, Object> accessControlData(String requesterEmail) {
+        AppUser requester = requireAdministrator(requesterEmail);
+        return governanceService.accessControlData(requester, listUsersForInternalUse());
     }
 
-    public Map<String, Object> securityAuditData() {
-        List<Map<String, String>> users = listUsersForInternalUse();
-        String now = OffsetDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"));
+    public Map<String, Object> updateAccessControlPermission(String requesterEmail, Map<String, Object> payload) {
+        AppUser requester = requireAdministrator(requesterEmail);
+        String permissionKey = payload.get("permissionKey") == null ? "" : String.valueOf(payload.get("permissionKey"));
+        String role = payload.get("role") == null ? "" : String.valueOf(payload.get("role"));
+        boolean enabled = asBoolean(payload.get("enabled"), false);
+        return governanceService.updatePermission(requester, permissionKey, role, enabled);
+    }
 
-        List<Map<String, String>> logs = List.of(
-                audit("AUD-9011", now, users.isEmpty() ? "System" : users.get(0).get("name"), "Updated incident status", "Incident Lifecycle", "normal"),
-                audit("AUD-9010", now, users.size() < 2 ? "System" : users.get(1).get("name"), "Viewed user access matrix", "Access Control", "normal"),
-                audit("AUD-9009", now, "Unknown Session", "Multiple failed login attempts", "Auth Gateway", "high"),
-                audit("AUD-9008", now, users.size() < 3 ? "System" : users.get(2).get("name"), "Exported incident summary", "Reporting Module", "medium")
-        );
-
-        List<Map<String, String>> anomalies = List.of(
-                anomaly("Suspicious Login Pattern", "6 failed attempts from an unknown network in 15 minutes.", "High"),
-                anomaly("Bulk Data Export", "Large incident export outside standard reporting window.", "Medium"),
-                anomaly("Role Escalation Blocked", "Unauthorized role change request was rejected by policy checks.", "High")
-        );
-
-        Map<String, Object> response = new LinkedHashMap<>();
-        response.put("logs", logs);
-        response.put("anomalies", anomalies);
-        response.put("controls", List.of(
-                Map.of("label", "Encryption Status", "value", "Enabled (AES-256 at rest)"),
-                Map.of("label", "Retention Policy", "value", "Audit logs retained for 365 days"),
-                Map.of("label", "MFA Coverage", "value", "Planned in next release")
-        ));
-        return response;
+    public Map<String, Object> securityAuditData(String requesterEmail) {
+        AppUser requester = requireAdministrator(requesterEmail);
+        return governanceService.securityAuditData(requester);
     }
 
     public Map<String, Object> getSettings(String requesterEmail) {
@@ -484,13 +487,15 @@ public class AuthService {
         UserSettings settings = loadUserSettings(user);
         Map<String, Object> response = new LinkedHashMap<>();
         response.put("role", user.getRole().name().toLowerCase(Locale.ROOT));
-        response.put("profile", Map.of(
-                "fullName", user.getFullName(),
-                "email", user.getEmail(),
-                "phone", user.getPhone() == null ? "" : user.getPhone(),
-                "department", user.getDepartment() == null ? "" : user.getDepartment(),
-                "region", user.getRegion() == null ? "" : user.getRegion()
-        ));
+        Map<String, String> profile = new LinkedHashMap<>();
+        profile.put("userId", user.getId().toString());
+        profile.put("fullName", user.getFullName());
+        profile.put("email", user.getEmail());
+        profile.put("phone", user.getPhone() == null ? "" : user.getPhone());
+        profile.put("department", user.getDepartment() == null ? "" : user.getDepartment());
+        profile.put("region", user.getRegion() == null ? "" : user.getRegion());
+        profile.put("address", user.getAddress() == null ? "" : user.getAddress());
+        response.put("profile", profile);
         response.put("notifications", Map.of(
                 "notifyAssignments", settings.notifyAssignments,
                 "notifyStatusUpdates", settings.notifyStatusUpdates,
@@ -519,6 +524,10 @@ public class AuthService {
         user.setPhone(trimOptional(payload.get("phone")));
         user.setDepartment(trimOptional(payload.get("department")));
         user.setRegion(trimOptional(payload.get("region")));
+        user.setAddress(trimOptional(payload.get("address")));
+        if (user.getRole() == UserRole.STAFF) {
+            requireTechnicianLocation(user.getRegion());
+        }
         AppUser saved = userRepository.save(user);
         appendSettingsAudit(saved, "Updated profile settings.");
         return getSettings(saved.getEmail());
@@ -637,6 +646,29 @@ public class AuthService {
         return trimmed.isEmpty() ? null : trimmed;
     }
 
+    private void requireTechnicianLocation(String workAddress) {
+        if (workAddress == null || workAddress.isBlank()) {
+            throw new IllegalArgumentException("Work address is required for technicians.");
+        }
+    }
+
+    public Map<String, Object> getMyPermissions(String requesterEmail) {
+        AppUser user = requireRequester(requesterEmail);
+        Map<String, Object> response = new LinkedHashMap<>();
+        response.put("role", toDisplayRole(user.getRole()));
+        response.put("permissions", governanceService.getEffectivePermissionKeys(user.getRole()));
+        return response;
+    }
+
+    public boolean hasPermission(String email, String permissionKey) {
+        if (email == null || email.isBlank() || permissionKey == null || permissionKey.isBlank()) {
+            return false;
+        }
+        return userRepository.findByEmailIgnoreCase(email.trim())
+                .map(user -> governanceService.isPermissionEnabled(permissionKey.trim(), user.getRole()))
+                .orElse(false);
+    }
+
     private AuthResponse toAuthResponse(AppUser user) {
         return new AuthResponse(
                 user.getId(),
@@ -647,7 +679,8 @@ public class AuthService {
                 user.getDepartment(),
                 user.getRegion(),
                 user.getEmailVerified(),
-                Boolean.TRUE.equals(user.getMustChangePassword())
+                Boolean.TRUE.equals(user.getMustChangePassword()),
+                governanceService.getEffectivePermissionKeys(user.getRole())
         );
     }
 

@@ -10,12 +10,15 @@ export interface User {
   department?: string;
   phone?: string;
   mustChangePassword?: boolean;
+  permissions?: string[];
 }
 
 export interface NavItem {
   path: string;
   label: string;
   roles: UserRole[];
+  /** When set, user must have this permission (from Access Control matrix). */
+  permission?: string;
 }
 
 export interface Incident {

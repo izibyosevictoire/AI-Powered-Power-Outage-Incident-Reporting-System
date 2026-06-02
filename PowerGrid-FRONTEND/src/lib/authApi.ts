@@ -12,6 +12,7 @@ type AuthApiResponse = {
   region?: string | null;
   emailVerified?: boolean | null;
   mustChangePassword?: boolean | null;
+  permissions?: string[] | null;
 };
 
 export interface RegisterPayload {
@@ -33,7 +34,12 @@ function mapAuthUser(payload: AuthApiResponse): User {
     phone: payload.phone ?? undefined,
     department: payload.department ?? undefined,
     mustChangePassword: Boolean(payload.mustChangePassword),
+    permissions: Array.isArray(payload.permissions) ? payload.permissions : [],
   };
+}
+
+export async function fetchMyPermissionsApi() {
+  return apiRequest<{ role: string; permissions: string[] }>("/api/v1/auth/me/permissions");
 }
 
 export async function loginApi(email: string, password: string): Promise<User> {

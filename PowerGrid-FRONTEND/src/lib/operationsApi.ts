@@ -76,7 +76,7 @@ export interface KnowledgeBasePayload {
 }
 
 export interface ResourcesPayload {
-  technicians: { id: string; name: string; email: string; department: string; region: string }[];
+  technicians: { id: string; name: string; email: string; region: string; address: string }[];
   teams: {
     id: string;
     name: string;
@@ -162,8 +162,31 @@ export async function deleteFieldTeamApi(teamId: string) {
   });
 }
 
+export type AssignmentNotificationItem = {
+  id: string;
+  title: string;
+  message: string;
+  tone: "warning" | "info" | "success";
+  incidentId: string;
+  time: string;
+};
+
+export async function getAssignmentNotificationsApi() {
+  return apiRequest<AssignmentNotificationItem[]>("/api/v1/operations/resources/notifications");
+}
+
+export async function getMyTeamsApi() {
+  return apiRequest<string[]>("/api/v1/operations/resources/my-teams");
+}
+
 export async function dispatchFieldTeamApi(payload: { incidentId: string; teamId: string }) {
-  return apiRequest<{ message: string; etaMinutes: number; teamName: string; incidentId: string }>(
+  return apiRequest<{
+    message: string;
+    etaMinutes: number;
+    teamName: string;
+    incidentId: string;
+    notifiedTechnicians?: number;
+  }>(
     "/api/v1/operations/resources/dispatch",
     {
       method: "POST",

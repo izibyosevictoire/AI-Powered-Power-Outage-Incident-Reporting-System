@@ -1,7 +1,8 @@
-import { createContext, useContext, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { PropsWithChildren } from "react";
 import type { User } from "../types/app";
-import { loginApi, registerApi, resendVerificationApi, verifyEmailApi } from "../lib/authApi";
+import { fetchMyPermissionsApi, loginApi, registerApi, resendVerificationApi, verifyEmailApi } from "../lib/authApi";
+import { hasPermission as checkPermission } from "../lib/permissions";
 import {
   AUTH_STORAGE_KEY,
   bumpLoginFormResetKey,
@@ -29,16 +30,41 @@ interface AuthState {
   resendVerification: (email: string) => Promise<{ ok: boolean; message?: string }>;
   logout: () => void;
   updateSessionProfile: (patch: { name?: string; phone?: string; department?: string }) => void;
+  refreshPermissions: () => Promise<void>;
+  hasPermission: (key: string) => boolean;
 }
 
 const AuthContext = createContext<AuthState | null>(null);
 
 function normalizeUser(user: User): User {
-  return { ...user, role: normalizeRole(user.role) };
+  return { ...user, role: normalizeRole(user.role), permissions: user.permissions ?? [] };
 }
 
 export function AuthProvider({ children }: PropsWithChildren) {
   const [user, setUser] = useState<User | null>(() => readStoredUser());
+
+  const refreshPermissions = useCallback(async () => {
+    try {
+      const data = await fetchMyPermissionsApi();
+      setUser((current) => {
+        if (!current) return current;
+        const next = normalizeUser({ ...current, permissions: data.permissions });
+        writeStoredUser(next);
+        return next;
+      });
+    } catch {
+      // Keep existing permissions if refresh fails.
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!user) return;
+    if (!user.permissions || user.permissions.length === 0) {
+      void refreshPermissions();
+    }
+    const timer = window.setInterval(() => void refreshPermissions(), 15000);
+    return () => window.clearInterval(timer);
+  }, [user?.email, refreshPermissions]);
 
   const value = useMemo<AuthState>(
     () => ({
@@ -63,6 +89,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
         const normalizedUser = normalizeUser({ ...sessionUser, mustChangePassword: false });
         setUser(normalizedUser);
         writeStoredUser(normalizedUser);
+        void refreshPermissions();
       },
       register: async ({ name, email, password, role, phone, region, department }) => {
         try {
@@ -117,8 +144,10 @@ export function AuthProvider({ children }: PropsWithChildren) {
           return next;
         });
       },
+      refreshPermissions,
+      hasPermission: (key) => checkPermission(user?.permissions, key),
     }),
-    [user],
+    [user, refreshPermissions],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

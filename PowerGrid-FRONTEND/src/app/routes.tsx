@@ -1,9 +1,9 @@
 import { Navigate, Outlet, createBrowserRouter, useLocation } from "react-router";
 import { AppShell } from "../components/layout/AppShell";
 import { AuthPageLayout } from "../components/layout/AuthPageLayout";
-import { NAV_ITEMS } from "../data/mockData";
 import { useAuth } from "../hooks/useAuth";
-import type { UserRole } from "../types/app";
+import { canAccessPath, filterNavItems, firstAllowedPath } from "../lib/permissions";
+import { NAV_ITEMS } from "../data/mockData";
 import { AccessControlPage } from "../pages/AccessControlPage";
 import { AnalyticsPage } from "../pages/AnalyticsPage";
 import { DashboardPage } from "../pages/DashboardPage";
@@ -57,12 +57,18 @@ function RequireAuth() {
     return <Navigate to="/login" replace state={{ from: location.pathname }} />;
   }
 
-  const role = user.role as UserRole;
-  const fallbackItem = NAV_ITEMS.find((item) => item.roles.includes(role));
-  const fallbackPath = fallbackItem?.path ?? "/dashboard";
   const normalizedPath = location.pathname.startsWith("/incidents/") ? "/incidents" : location.pathname;
-  const currentItem = NAV_ITEMS.find((item) => item.path === normalizedPath);
-  if (currentItem && !currentItem.roles.includes(role)) {
+
+  if (normalizedPath === "/settings" || normalizedPath === "/report") {
+    if (normalizedPath === "/report" && !canAccessPath(user.permissions, "/report")) {
+      return <Navigate to={firstAllowedPath(user.role, user.permissions)} replace />;
+    }
+    return <AppShell />;
+  }
+
+  if (!canAccessPath(user.permissions, normalizedPath)) {
+    const allowedNav = filterNavItems(NAV_ITEMS, user.role, user.permissions);
+    const fallbackPath = allowedNav[0]?.path ?? firstAllowedPath(user.role, user.permissions);
     return <Navigate to={fallbackPath} replace />;
   }
 

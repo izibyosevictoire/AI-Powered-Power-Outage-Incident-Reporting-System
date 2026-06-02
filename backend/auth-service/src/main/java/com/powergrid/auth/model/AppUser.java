@@ -45,6 +45,10 @@ public class AppUser {
     @Column(length = 120)
     private String region;
 
+    /** Work / base address used for dispatch proximity (technicians). */
+    @Column(length = 250)
+    private String address;
+
     @Column
     private Boolean emailVerified;
 
@@ -144,6 +148,14 @@ public class AppUser {
 
     public void setRegion(String region) {
         this.region = region;
+    }
+
+    public String getAddress() {
+        return address;
+    }
+
+    public void setAddress(String address) {
+        this.address = address;
     }
 
     public OffsetDateTime getCreatedAt() {

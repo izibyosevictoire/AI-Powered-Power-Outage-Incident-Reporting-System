@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -133,14 +134,41 @@ public class AuthController {
         return authService.completeFirstLoginPassword(payload);
     }
 
+    @GetMapping("/me/permissions")
+    public Map<String, Object> myPermissions(
+            @RequestHeader(value = "X-User-Email", required = false) String requesterEmail
+    ) {
+        return authService.getMyPermissions(requesterEmail);
+    }
+
+    @GetMapping("/permissions/check")
+    public Map<String, Boolean> checkPermission(
+            @RequestHeader(value = "X-User-Email", required = false) String requesterEmail,
+            @RequestParam("key") String permissionKey
+    ) {
+        return Map.of("allowed", authService.hasPermission(requesterEmail, permissionKey));
+    }
+
     @GetMapping("/access-control")
-    public Map<String, Object> accessControl() {
-        return authService.accessControlData();
+    public Map<String, Object> accessControl(
+            @RequestHeader(value = "X-User-Email", required = false) String requesterEmail
+    ) {
+        return authService.accessControlData(requesterEmail);
+    }
+
+    @PatchMapping("/access-control/permissions")
+    public Map<String, Object> updateAccessControlPermission(
+            @RequestHeader(value = "X-User-Email", required = false) String requesterEmail,
+            @RequestBody Map<String, Object> payload
+    ) {
+        return authService.updateAccessControlPermission(requesterEmail, payload);
     }
 
     @GetMapping("/security-audit")
-    public Map<String, Object> securityAudit() {
-        return authService.securityAuditData();
+    public Map<String, Object> securityAudit(
+            @RequestHeader(value = "X-User-Email", required = false) String requesterEmail
+    ) {
+        return authService.securityAuditData(requesterEmail);
     }
 
     @GetMapping("/settings")
