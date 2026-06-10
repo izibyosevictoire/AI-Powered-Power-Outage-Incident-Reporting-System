@@ -24,7 +24,7 @@ export function MapPinLink({ incidentId, latitude, longitude, className, childre
       to={href}
       className={
         className ??
-        "inline-flex items-center gap-1 text-[12px] font-semibold text-[#005BAA] hover:text-[#003F7D] hover:underline"
+        "inline-flex items-center gap-1 text-[12px] font-semibold text-[#005BAA] hover:text-gray-900 hover:underline"
       }
     >
       <MapPin className="h-3.5 w-3.5 shrink-0" />

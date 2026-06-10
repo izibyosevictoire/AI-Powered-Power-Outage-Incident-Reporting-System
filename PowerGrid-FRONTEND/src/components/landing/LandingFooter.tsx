@@ -30,7 +30,7 @@ export function LandingFooter({ expanded, onContactClick }: LandingFooterProps) 
                   <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#005BAA] text-white">
                     <Zap className="h-4 w-4" />
                   </div>
-                  <p className="text-lg font-bold text-[#003F7D]">PowerGrid</p>
+                  <p className="text-lg font-bold text-gray-900">PowerGrid</p>
                 </div>
                 <p className="mt-3 text-sm leading-6 text-gray-600">
                   Trusted platform for incident reporting and customer communication.

@@ -72,9 +72,9 @@ export function LocationPinPicker({ position, addressLabel, onPositionChange, on
   };
 
   return (
-    <div className="space-y-2 rounded-lg border border-blue-100 bg-blue-50/40 p-3">
+    <div className="space-y-2 rounded-lg border border-gray-100 bg-[#EAF3FC]/40 p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-[12px] font-medium text-[#003F7D]">Pin your incident location in Rwanda</p>
+        <p className="text-[12px] font-medium text-gray-900">Pin your incident location in Rwanda</p>
         <button
           type="button"
           onClick={useCurrentLocation}
@@ -125,16 +125,16 @@ export function LocationPinPicker({ position, addressLabel, onPositionChange, on
       </div>
 
       {position ? (
-        <div className="flex items-start gap-2 rounded-lg border border-blue-200/60 bg-white px-2.5 py-2 text-[11px] text-gray-700">
+        <div className="flex items-start gap-2 rounded-lg border border-gray-200/60 bg-white px-2.5 py-2 text-[11px] text-gray-700">
           <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#005BAA]" />
           <div className="min-w-0">
-            <p className="font-semibold text-[#003F7D]">{resolving ? "Updating address…" : "Pinned address"}</p>
+            <p className="font-semibold text-gray-900">{resolving ? "Updating address..." : "Pinned address"}</p>
             <p className="mt-0.5 break-words">{addressLabel || formatCoordinates(position[0], position[1])}</p>
             <p className="mt-0.5 text-gray-500">{formatCoordinates(position[0], position[1])}</p>
           </div>
         </div>
       ) : (
-        <p className="text-[11px] text-amber-700">Waiting for a pin — allow location or tap the map.</p>
+        <p className="text-[11px] text-amber-700">Waiting for a pin  -  allow location or tap the map.</p>
       )}
     </div>
   );

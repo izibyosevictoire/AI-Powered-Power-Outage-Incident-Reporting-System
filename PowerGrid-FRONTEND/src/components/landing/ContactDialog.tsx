@@ -17,7 +17,7 @@ export function ContactDialog({ open, onOpenChange }: ContactDialogProps) {
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle className="text-[#003F7D]">Contact PowerGrid</DialogTitle>
+          <DialogTitle className="text-gray-900">Contact PowerGrid</DialogTitle>
           <DialogDescription>
             Send us a message and our team will respond by email, usually within one business day.
           </DialogDescription>

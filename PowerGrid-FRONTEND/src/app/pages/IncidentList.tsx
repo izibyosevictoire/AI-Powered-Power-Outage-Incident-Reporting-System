@@ -152,7 +152,7 @@ export default function IncidentList() {
       case "Resolved":
         return "bg-green-100 text-green-800";
       case "In Progress":
-        return "bg-blue-100 text-blue-800";
+        return "bg-[#EAF3FC] text-gray-900";
       case "Assigned":
         return "bg-purple-100 text-purple-800";
       case "Verified":
@@ -288,7 +288,7 @@ export default function IncidentList() {
         <Card>
           <CardContent className="p-4">
             <p className="text-sm text-gray-600">Active</p>
-            <p className="text-2xl font-bold text-blue-600">
+            <p className="text-2xl font-bold text-[#005BAA]">
               {filteredIncidents.filter((i) => i.status === "In Progress").length}
             </p>
           </CardContent>

@@ -9,6 +9,7 @@ import {
   notificationBellSubtitle,
   type AppNotification,
 } from "../../lib/appNotifications";
+import { messageDotClass } from "../../lib/brandConfig";
 
 const toneStyles: Record<AppNotification["tone"], string> = {
   warning: "border-amber-200 bg-amber-50",
@@ -17,9 +18,9 @@ const toneStyles: Record<AppNotification["tone"], string> = {
 };
 
 function toneDot(tone: AppNotification["tone"]) {
-  if (tone === "warning") return "bg-amber-500";
-  if (tone === "success") return "bg-emerald-500";
-  return "bg-[#005BAA]";
+  if (tone === "warning") return messageDotClass("warning");
+  if (tone === "success") return messageDotClass("success");
+  return messageDotClass("info");
 }
 
 export function NotificationBell() {
@@ -53,7 +54,7 @@ export function NotificationBell() {
         aria-label={unreadCount > 0 ? `${unreadCount} unread notifications` : "Notifications"}
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
-        className="relative rounded-md border border-blue-200 p-2 text-[#005BAA] transition hover:bg-[#EAF3FC]"
+        className="relative rounded-md border border-gray-200 p-2 text-[#005BAA] transition hover:bg-[#EAF3FC]"
       >
         <Bell className="h-4 w-4" />
         {unreadCount > 0 ? (
@@ -64,13 +65,13 @@ export function NotificationBell() {
       </button>
 
       {open ? (
-        <div className="absolute right-0 z-50 mt-2 w-[min(100vw-2rem,22rem)] overflow-hidden rounded-xl border border-blue-100 bg-white shadow-lg">
-          <div className="flex items-center justify-between border-b border-blue-100 bg-[#F8FBFF] px-3 py-2.5">
+        <div className="absolute right-0 z-50 mt-2 w-[min(100vw-2rem,22rem)] overflow-hidden rounded-xl border border-gray-100 bg-white shadow-lg">
+          <div className="flex items-center justify-between border-b border-gray-100 bg-[#FFFFFF] px-3 py-2.5">
             <div>
-              <p className="text-xs font-semibold text-[#003F7D]">Notifications</p>
+              <p className="text-xs font-semibold text-gray-900">Notifications</p>
               <p className="text-[10px] text-gray-500">
                 {panelSubtitle}
-                {loading ? " · updating…" : unreadCount > 0 ? ` · ${unreadCount} unread` : " · up to date"}
+                {loading ? "  |  updating..." : unreadCount > 0 ? `  |  ${unreadCount} unread` : "  |  up to date"}
               </p>
             </div>
             {items.length > 0 ? (
@@ -90,18 +91,18 @@ export function NotificationBell() {
             {loading && items.length === 0 ? (
               <div className="flex items-center justify-center gap-2 px-4 py-8 text-xs text-gray-500">
                 <Loader2 className="h-4 w-4 animate-spin text-[#005BAA]" />
-                Loading alerts…
+                Loading alerts...
               </div>
             ) : items.length === 0 ? (
               <p className="px-4 py-8 text-center text-xs text-gray-500">No alerts right now. Check back after activity on your account.</p>
             ) : (
-              <ul className="divide-y divide-blue-50 p-2">
+              <ul className="divide-y divide-gray-100 p-2">
                 {pagination.paginatedItems.map((item) => {
                   const unread = !readIds.has(item.id);
                   const content = (
                     <div
                       className={`flex gap-2 rounded-lg border p-2.5 text-left transition ${toneStyles[item.tone]} ${
-                        unread ? "ring-1 ring-[#005BAA]/20" : "opacity-90"
+                        unread ? "ring-1 ring-slate-200" : "opacity-90"
                       }`}
                     >
                       <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${toneDot(item.tone)}`} />
@@ -138,7 +139,7 @@ export function NotificationBell() {
             )}
           </div>
 
-          <div className="border-t border-blue-100 bg-[#F8FBFF] px-3 py-2">
+          <div className="border-t border-gray-100 bg-[#FFFFFF] px-3 py-2">
             <ListPagination
               compact
               page={pagination.page}

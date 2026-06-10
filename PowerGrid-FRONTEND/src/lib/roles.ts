@@ -1,4 +1,4 @@
-/** Canonical portal roles — exactly four. */
+/** Canonical portal roles  -  exactly four. */
 export const USER_ROLES = ["customer", "technician", "supervisor", "administrator"] as const;
 
 export type UserRole = (typeof USER_ROLES)[number];

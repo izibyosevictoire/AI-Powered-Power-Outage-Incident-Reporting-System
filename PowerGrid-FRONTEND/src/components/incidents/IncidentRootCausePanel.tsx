@@ -38,18 +38,18 @@ export function IncidentRootCausePanel({ incidentId }: IncidentRootCausePanelPro
     return (
       <div className="flex items-center justify-center gap-2 py-8 text-sm text-gray-500">
         <Loader2 className="h-4 w-4 animate-spin text-[#005BAA]" />
-        Loading root cause analysis…
+        Loading root cause analysis...
       </div>
     );
   }
 
   if (error) {
-    return <p className="text-sm font-medium text-red-600">{error}</p>;
+    return <p className="msg-error-inline">{error}</p>;
   }
 
   if (!detail) {
     return (
-      <p className="rounded-lg border border-dashed border-blue-200 bg-blue-50/40 px-4 py-6 text-sm text-gray-600">
+      <p className="rounded-lg border border-dashed border-gray-200 bg-[#EAF3FC]/40 px-4 py-6 text-sm text-gray-600">
         Root cause analysis is not available for this incident yet.
       </p>
     );

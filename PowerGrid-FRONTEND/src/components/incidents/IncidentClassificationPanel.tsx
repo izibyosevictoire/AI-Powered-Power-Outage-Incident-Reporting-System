@@ -44,18 +44,18 @@ export function IncidentClassificationPanel({ incidentId }: IncidentClassificati
     return (
       <div className="flex items-center justify-center gap-2 py-8 text-sm text-gray-500">
         <Loader2 className="h-4 w-4 animate-spin text-[#005BAA]" />
-        Loading AI classification…
+        Loading AI classification...
       </div>
     );
   }
 
   if (error) {
-    return <p className="text-sm font-medium text-red-600">{error}</p>;
+    return <p className="msg-error-inline">{error}</p>;
   }
 
   if (!item) {
     return (
-      <p className="rounded-lg border border-dashed border-blue-100 bg-[#EAF3FC]/70 px-4 py-6 text-sm text-gray-600">
+      <p className="rounded-lg border border-dashed border-gray-100 bg-[#EAF3FC]/70 px-4 py-6 text-sm text-gray-600">
         No AI classification is available for this incident yet. It may still be processing or was reported before AI
         analysis was enabled.
       </p>
@@ -109,7 +109,7 @@ export function IncidentClassificationPanel({ incidentId }: IncidentClassificati
         </div>
       </div>
 
-      <div className="space-y-2 rounded-lg border border-blue-100 bg-[#F8FBFF] p-4">
+      <div className="space-y-2 rounded-lg border border-gray-100 bg-[#FFFFFF] p-4">
         <label className="text-sm font-medium text-gray-700">Manual override</label>
         <select
           value={overrideType}
@@ -142,7 +142,7 @@ export function IncidentClassificationPanel({ incidentId }: IncidentClassificati
           }}
           className="rounded-lg bg-[#005BAA] px-4 py-2 text-sm font-semibold text-white disabled:opacity-70"
         >
-          {saving ? "Saving…" : "Save classification decision"}
+          {saving ? "Saving..." : "Save classification decision"}
         </button>
       </div>
     </div>

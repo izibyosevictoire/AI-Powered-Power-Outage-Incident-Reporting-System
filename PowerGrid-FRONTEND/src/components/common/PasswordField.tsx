@@ -39,7 +39,7 @@ export function PasswordField({
         autoComplete={autoComplete}
         className={
           inputClassName ||
-          "h-9 w-full rounded-lg border border-blue-200/60 bg-transparent py-0 pl-3 pr-10 text-sm text-white placeholder:text-blue-100/70 focus:outline-none focus:ring-2 focus:ring-blue-100/40"
+          "h-9 w-full rounded-lg border border-gray-200/60 bg-transparent py-0 pl-3 pr-10 text-sm text-white placeholder:text-blue-100/70 focus:outline-none focus:ring-2 focus:ring-[#bfd8ef]/40"
         }
       />
       <button

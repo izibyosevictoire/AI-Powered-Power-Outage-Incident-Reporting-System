@@ -104,7 +104,7 @@ export function EditUserDialog({ user, open, onOpenChange, onSaved }: EditUserDi
           >
             <div className="space-y-3 overflow-y-auto px-4 py-3">
               {error ? (
-                <p className="rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs text-red-700">{error}</p>
+                <p className="rounded-lg border border-gray-200 bg-red-50 px-2.5 py-1.5 text-xs text-red-700">{error}</p>
               ) : null}
 
               <label className="block space-y-1">
@@ -204,7 +204,7 @@ export function EditUserDialog({ user, open, onOpenChange, onSaved }: EditUserDi
                 disabled={isSubmitting}
                 className="h-9 flex-1 rounded-lg bg-[#005BAA] text-sm font-semibold text-white hover:bg-[#003F7D] disabled:opacity-60"
               >
-                {isSubmitting ? "Saving…" : "Save"}
+                {isSubmitting ? "Saving..." : "Save"}
               </button>
             </div>
           </form>

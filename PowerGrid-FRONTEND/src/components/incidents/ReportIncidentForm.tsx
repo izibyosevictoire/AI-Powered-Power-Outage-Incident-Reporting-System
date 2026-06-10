@@ -138,7 +138,7 @@ export function ReportIncidentForm({ onSuccess, onCancel }: ReportIncidentFormPr
           }
           latitude = pinPosition[0];
           longitude = pinPosition[1];
-          locationLabel = pinAddressLabel.trim() || `GPS pin · ${formatCoordinates(latitude, longitude)}`;
+          locationLabel = pinAddressLabel.trim() || `GPS pin | ${formatCoordinates(latitude, longitude)}`;
           districtLabel = district.trim() || "GPS pin";
         } else {
           if (!province || !district || !sector || !cell || !village) {
@@ -273,7 +273,7 @@ export function ReportIncidentForm({ onSuccess, onCancel }: ReportIncidentFormPr
           onError={(message) => setPinError(message)}
         />
       ) : null}
-      {pinError ? <p className="text-[12px] font-medium text-red-600">{pinError}</p> : null}
+      {pinError ? <p className="msg-compact-error">{pinError}</p> : null}
 
       {locationMode === "address" ? (
         <>
@@ -430,7 +430,7 @@ export function ReportIncidentForm({ onSuccess, onCancel }: ReportIncidentFormPr
         <span>Report anonymously (contact details hidden from field teams).</span>
       </label>
 
-      {submitError ? <p className="text-[12px] font-medium text-red-600">{submitError}</p> : null}
+      {submitError ? <p className="msg-compact-error">{submitError}</p> : null}
 
       <div
         className="space-y-2 rounded-lg border-2 border-dashed border-gray-300 p-4 text-center"
@@ -460,7 +460,7 @@ export function ReportIncidentForm({ onSuccess, onCancel }: ReportIncidentFormPr
         >
           Select files
         </button>
-        {uploadError ? <p className="text-[11px] font-medium text-red-600">{uploadError}</p> : null}
+        {uploadError ? <p className="msg-compact-error">{uploadError}</p> : null}
       </div>
 
       {attachments.length > 0 ? (
@@ -470,7 +470,7 @@ export function ReportIncidentForm({ onSuccess, onCancel }: ReportIncidentFormPr
               <p className="truncate text-gray-700">
                 {file.name} <span className="text-gray-500">({formatFileSize(file.size)})</span>
               </p>
-              <button type="button" className="text-[11px] font-medium text-red-600" onClick={() => removeAttachment(file.name)}>
+              <button type="button" className="msg-compact-error" onClick={() => removeAttachment(file.name)}>
                 Remove
               </button>
             </div>

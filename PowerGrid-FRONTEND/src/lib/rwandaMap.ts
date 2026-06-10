@@ -1,6 +1,6 @@
 import type { LatLngBoundsExpression } from "leaflet";
 
-/** Tight bounding box for Rwanda — used to block pan/zoom outside the country. */
+/** Tight bounding box for Rwanda  -  used to block pan/zoom outside the country. */
 export const RWANDA_BOUNDS: LatLngBoundsExpression = [
   [-2.838, 28.862],
   [-1.047, 30.896],
@@ -24,7 +24,7 @@ export function formatCoordinates(lat: number, lng: number) {
   return `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
 }
 
-/** Approximate district centers — matches backend RwandaGeoUtil for address-only reports. */
+/** Approximate district centers  -  matches backend RwandaGeoUtil for address-only reports. */
 const DISTRICT_CENTERS: Record<string, [number, number]> = {
   bugesera: [-2.162, 30.139],
   gatsibo: [-1.672, 30.434],

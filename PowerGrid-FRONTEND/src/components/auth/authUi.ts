@@ -24,10 +24,10 @@ export const authInputClass =
 export const authLabelClass = "text-[12px] font-medium text-blue-50";
 
 export const authPrimaryButtonClass =
-  "h-8 w-full max-w-[168px] rounded-lg bg-white text-[13px] font-semibold text-[#005BAA] shadow-md transition hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-70";
+  "h-8 w-full max-w-[168px] rounded-lg bg-white text-[13px] font-semibold text-[#005BAA] shadow-md transition hover:bg-[#EAF3FC] disabled:cursor-not-allowed disabled:opacity-70";
 
 export const authAlertErrorClass =
-  "flex items-start gap-2 rounded-lg border border-red-300/40 bg-red-500/15 px-2.5 py-2 text-[12px] leading-snug text-red-50";
+  "flex items-start gap-2 rounded-lg border border-red-300/40 bg-red-500/15 px-2.5 py-2 text-[12px] leading-snug text-blue-50";
 
 export const authAlertInfoClass =
-  "rounded-lg border border-[#005BAA]/35 bg-[#005BAA]/15 px-2.5 py-2 text-[12px] leading-snug text-blue-50";
+  "flex items-start gap-2 rounded-lg border border-blue-300/40 bg-white/10 px-2.5 py-2 text-[12px] leading-snug text-blue-50";

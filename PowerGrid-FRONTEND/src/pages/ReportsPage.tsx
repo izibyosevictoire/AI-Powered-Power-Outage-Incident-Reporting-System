@@ -138,7 +138,7 @@ function RecordsTable({
                   <tr key={`${title}-${pagination.page}-${index}`} className="border-b border-gray-100">
                     {columns.map((column) => (
                       <td key={column.key} className="px-3 py-2 text-gray-700">
-                        {String(row[column.key] ?? "—")}
+                        {String(row[column.key] ?? " - ")}
                       </td>
                     ))}
                   </tr>
@@ -228,7 +228,7 @@ export function ReportsPage() {
     try {
       setExporting(true);
       await downloadBrandedPdf(`${tab}-report.pdf`, activeSection.title, sectionToPdfLines(activeSection), {
-        reportSubtitle: `${activeSection.summary} · ${startDate} to ${endDate} · Generated ${formatGeneratedAt(data.generatedAt)}`,
+        reportSubtitle: `${activeSection.summary}  |  ${startDate} to ${endDate}  |  Generated ${formatGeneratedAt(data.generatedAt)}`,
       });
     } catch (exportError) {
       alert(exportError instanceof Error ? exportError.message : "Unable to export PDF.");
@@ -429,10 +429,10 @@ export function ReportsPage() {
       {data ? (
         <p className="text-xs text-gray-500">
           Last generated: {formatGeneratedAt(data.generatedAt)}
-          {data.dateRange ? ` · Timeline: ${data.dateRange.startDate} to ${data.dateRange.endDate}` : ""}
+          {data.dateRange ? `  |  Timeline: ${data.dateRange.startDate} to ${data.dateRange.endDate}` : ""}
         </p>
       ) : null}
-      {error ? <p className="text-sm font-medium text-red-600">{error}</p> : null}
+      {error ? <p className="msg-error-inline">{error}</p> : null}
       {loading ? <p className="text-sm text-gray-600">Loading report data...</p> : null}
 
       <div className="flex flex-wrap gap-2">

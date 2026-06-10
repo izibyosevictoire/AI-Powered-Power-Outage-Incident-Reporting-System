@@ -236,7 +236,7 @@ export function PredictiveAnalyticsPage() {
           {assistantRecommendations.length > 0 ? (
             <div className="mt-3 space-y-2">
               {recommendationsPagination.paginatedItems.map((item) => (
-                <p key={item} className="rounded-lg border border-blue-100 bg-[#EAF3FC] px-3 py-2 text-xs text-[#003F7D]">
+                <p key={item} className="rounded-lg border border-gray-100 bg-[#EAF3FC] px-3 py-2 text-xs text-gray-900">
                   {item}
                 </p>
               ))}
@@ -263,7 +263,7 @@ export function PredictiveAnalyticsPage() {
                         ? "bg-red-100 text-red-700"
                         : area.risk === "Medium"
                           ? "bg-amber-100 text-amber-700"
-                          : "bg-[#EAF3FC] text-[#003F7D]"
+                          : "bg-[#EAF3FC] text-gray-900"
                     }`}
                   >
                     {area.risk}
@@ -293,7 +293,7 @@ export function PredictiveAnalyticsPage() {
                   <div className="h-full rounded-full bg-red-500" style={{ width: `${item.risk}%` }} />
                 </div>
                 <p className="mt-1 text-xs text-gray-500">
-                  Risk score: {item.risk}% · Next maintenance: {item.maintenance}
+                  Risk score: {item.risk}% | Next maintenance: {item.maintenance}
                 </p>
               </div>
             ))}

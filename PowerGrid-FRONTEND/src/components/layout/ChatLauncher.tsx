@@ -31,7 +31,7 @@ export function ChatLauncher() {
         aria-label={unreadTotal > 0 ? `Chat, ${unreadTotal} unread messages` : "Chat"}
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
-        className={`group relative flex h-9 items-center overflow-visible rounded-md border border-blue-200 bg-white pl-2 text-[#005BAA] transition-[max-width,padding] duration-200 ease-out ${
+        className={`group relative flex h-9 items-center overflow-visible rounded-md border border-gray-200 bg-white pl-2 text-[#005BAA] transition-[max-width,padding] duration-200 ease-out ${
           open ? "max-w-[5.5rem] pr-3" : "max-w-[2.25rem] pr-2 hover:max-w-[5.5rem] hover:pr-3"
         }`}
       >
@@ -53,9 +53,9 @@ export function ChatLauncher() {
       </button>
 
       {open ? (
-        <div className="absolute right-0 z-50 mt-2 w-[min(100vw-1.5rem,22rem)] overflow-hidden rounded-xl border border-blue-100 bg-white shadow-xl">
-          <div className="flex items-center justify-between border-b border-blue-100 bg-[#F8FBFF] px-3 py-2">
-            <p className="text-xs font-semibold text-[#003F7D]">Messages</p>
+        <div className="absolute right-0 z-50 mt-2 w-[min(100vw-1.5rem,22rem)] overflow-hidden rounded-xl border border-gray-100 bg-white shadow-xl">
+          <div className="flex items-center justify-between border-b border-gray-100 bg-[#FFFFFF] px-3 py-2">
+            <p className="text-xs font-semibold text-gray-900">Messages</p>
             <button
               type="button"
               onClick={() => setOpen(false)}

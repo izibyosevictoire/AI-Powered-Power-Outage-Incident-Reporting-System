@@ -168,12 +168,12 @@ export function SettingsPage() {
         }
       />
 
-      {loading ? <p className="text-xs text-gray-600">Loading your settings…</p> : null}
+      {loading ? <p className="text-xs text-gray-600">Loading your settings...</p> : null}
       {error ? (
-        <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700">{error}</p>
+        <p className="msg-error-panel text-xs">{error}</p>
       ) : null}
       {message ? (
-        <p className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-medium text-[#003F7D]">{message}</p>
+        <p className="rounded-lg border border-gray-200 bg-[#EAF3FC] px-3 py-2 text-xs font-medium text-gray-900">{message}</p>
       ) : null}
 
       <div className="flex flex-wrap gap-1 rounded-lg bg-gray-100 p-1">
@@ -205,7 +205,7 @@ export function SettingsPage() {
                 className={settingsInputClass}
                 value={profile.phone}
                 onChange={(event) => setProfile((current) => ({ ...current, phone: event.target.value }))}
-                placeholder="+250 …"
+                placeholder="+250 ..."
               />
             </label>
             <label className="block">
@@ -236,7 +236,7 @@ export function SettingsPage() {
             ) : null}
             <div className="sm:col-span-2">
               <button type="button" className={settingsBtnPrimary} disabled={savingProfile} onClick={() => void handleSaveProfile()}>
-                {savingProfile ? "Saving…" : "Save profile"}
+                {savingProfile ? "Saving..." : "Save profile"}
               </button>
             </div>
           </div>
@@ -295,7 +295,7 @@ export function SettingsPage() {
               disabled={savingPassword}
               onClick={() => void handleUpdatePassword()}
             >
-              {savingPassword ? "Updating…" : "Update password"}
+              {savingPassword ? "Updating..." : "Update password"}
             </button>
           </div>
         </SurfaceCard>
@@ -338,7 +338,7 @@ export function SettingsPage() {
                     : ["No audit entries recorded yet."];
                   void downloadBrandedPdf("powergrid-audit-log.pdf", "PowerGrid Audit Log", lines, {
                     reportSubtitle: isCustomer
-                      ? "Customer account audit — settings and security activity"
+                      ? "Customer account audit  -  settings and security activity"
                       : "Account settings and security audit trail",
                   });
                 }}
@@ -348,7 +348,7 @@ export function SettingsPage() {
             </div>
             <div className="space-y-2">
               {auditPagination.paginatedItems.map((row) => (
-                <div key={`${row.id}-${row.timestamp}`} className="rounded-lg border border-blue-100 px-3 py-2">
+                <div key={`${row.id}-${row.timestamp}`} className="rounded-lg border border-gray-100 px-3 py-2">
                   <p className="text-[10px] text-gray-500">{row.timestamp}</p>
                   <p className="text-xs font-medium text-gray-900">{row.action}</p>
                 </div>
@@ -370,7 +370,7 @@ export function SettingsPage() {
       ) : null}
 
       {tab === "system" && systemOptions.length > 0 ? (
-        <SurfaceCard title="System preferences" subtitle="Administrator options — confirm each change." bodyClassName="p-4">
+        <SurfaceCard title="System preferences" subtitle="Administrator options  -  confirm each change." bodyClassName="p-4">
           <div className="space-y-2">
             {systemOptions.map((option) => (
               <SettingsToggleRow

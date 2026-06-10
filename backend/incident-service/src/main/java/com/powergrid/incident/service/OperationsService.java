@@ -1,11 +1,15 @@
 package com.powergrid.incident.service;
 
 import com.powergrid.incident.model.AiClassificationOverride;
+import com.powergrid.incident.model.FieldTeam;
 import com.powergrid.incident.model.Incident;
 import com.powergrid.incident.repository.AiClassificationOverrideRepository;
+import com.powergrid.incident.repository.FieldTeamRepository;
 import com.powergrid.incident.repository.IncidentRepository;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.ResponseEntity;
 import org.springframework.mail.javamail.JavaMailSender;
@@ -27,9 +31,11 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.UUID;
@@ -39,6 +45,7 @@ public class OperationsService {
     private static final Logger log = LoggerFactory.getLogger(OperationsService.class);
 
     private final IncidentRepository incidentRepository;
+    private final FieldTeamRepository fieldTeamRepository;
     private final AiClassificationOverrideRepository aiClassificationOverrideRepository;
     private final KnowledgeBaseService knowledgeBaseService;
     private final PermissionCheckService permissionCheckService;
@@ -51,11 +58,13 @@ public class OperationsService {
     private final String fromEmailAddress;
     private final String fromDisplayName;
     private final String authUsersEndpoint;
+    private final String authFieldStaffEndpoint;
     private final boolean aiEnabled;
     private final String aiServiceBaseUrl;
 
     public OperationsService(
             IncidentRepository incidentRepository,
+            FieldTeamRepository fieldTeamRepository,
             AiClassificationOverrideRepository aiClassificationOverrideRepository,
             KnowledgeBaseService knowledgeBaseService,
             PermissionCheckService permissionCheckService,
@@ -64,10 +73,12 @@ public class OperationsService {
             @Value("${app.notifications.email.from:}") String fromEmailAddress,
             @Value("${app.notifications.email.from-name:PowerGrid}") String fromDisplayName,
             @Value("${app.auth.users-endpoint:http://localhost:8080/api/v1/auth/users}") String authUsersEndpoint,
+            @Value("${app.auth.field-staff-endpoint:http://localhost:8080/api/v1/auth/field-staff}") String authFieldStaffEndpoint,
             @Value("${app.ai.enabled:true}") boolean aiEnabled,
             @Value("${app.ai.base-url:http://localhost:8090}") String aiServiceBaseUrl
     ) {
         this.incidentRepository = incidentRepository;
+        this.fieldTeamRepository = fieldTeamRepository;
         this.aiClassificationOverrideRepository = aiClassificationOverrideRepository;
         this.knowledgeBaseService = knowledgeBaseService;
         this.permissionCheckService = permissionCheckService;
@@ -76,6 +87,7 @@ public class OperationsService {
         this.fromEmailAddress = fromEmailAddress == null ? "" : fromEmailAddress.trim();
         this.fromDisplayName = fromDisplayName == null ? "PowerGrid" : fromDisplayName.trim();
         this.authUsersEndpoint = authUsersEndpoint;
+        this.authFieldStaffEndpoint = authFieldStaffEndpoint;
         this.aiEnabled = aiEnabled;
         this.aiServiceBaseUrl = aiServiceBaseUrl == null ? "" : aiServiceBaseUrl.trim();
     }
@@ -215,13 +227,19 @@ public class OperationsService {
         return response;
     }
 
-    public Map<String, Object> getOverallReportsData(String startDate, String endDate) {
+    public Map<String, Object> getOverallReportsData(
+            String startDate,
+            String endDate,
+            String requesterEmail,
+            String requesterRole
+    ) {
         List<Incident> incidents = incidentRepository.findAll();
         DateRange range = parseDateRange(startDate, endDate);
         List<Incident> filteredIncidents = incidents.stream()
                 .filter(incident -> isWithinRange(incident, range))
                 .toList();
-        List<Map<String, String>> users = listRegisteredUsers();
+        List<Map<String, String>> technicians = listFieldStaff(requesterEmail, requesterRole);
+        Map<String, FieldTeam> teamsByName = indexTeamsByName(fieldTeamRepository.findAll());
 
         Map<String, Object> response = new LinkedHashMap<>();
         response.put("generatedAt", OffsetDateTime.now(ZoneOffset.UTC).toString());
@@ -231,7 +249,7 @@ public class OperationsService {
         ));
         response.put("incidents", buildIncidentsReportSection(filteredIncidents));
         response.put("operations", buildOperationsReportSection(filteredIncidents));
-        response.put("technicians", buildTechniciansReportSection(filteredIncidents, users));
+        response.put("technicians", buildTechniciansReportSection(filteredIncidents, technicians, teamsByName));
         response.put("regions", buildRegionsReportSection(filteredIncidents));
         return response;
     }
@@ -360,19 +378,20 @@ public class OperationsService {
         return response;
     }
 
-    private Map<String, Object> buildTechniciansReportSection(List<Incident> incidents, List<Map<String, String>> users) {
-        List<Map<String, String>> technicians = users.stream()
-                .filter(user -> "Technician".equalsIgnoreCase(user.getOrDefault("role", "")))
-                .toList();
-
+    private Map<String, Object> buildTechniciansReportSection(
+            List<Incident> incidents,
+            List<Map<String, String>> technicians,
+            Map<String, FieldTeam> teamsByName
+    ) {
         List<Map<String, Object>> rows = new ArrayList<>();
         for (Map<String, String> technician : technicians) {
+            String userId = technician.getOrDefault("id", "").trim();
             String name = technician.getOrDefault("name", "").trim();
             String email = technician.getOrDefault("email", "").trim();
             if (name.isBlank()) continue;
 
             List<Incident> assignedIncidents = incidents.stream()
-                    .filter(incident -> isAssignedToTechnician(incident, name))
+                    .filter(incident -> isIncidentAssignedToTechnicianUser(incident, userId, teamsByName))
                     .toList();
             long resolved = assignedIncidents.stream()
                     .filter(i -> "RESOLVED".equals(i.getStatus().name()) || "CLOSED".equals(i.getStatus().name()))
@@ -462,11 +481,58 @@ public class OperationsService {
         return row;
     }
 
-    private boolean isAssignedToTechnician(Incident incident, String technicianName) {
-        String assigned = incident.getAssignedTeam() == null ? "" : incident.getAssignedTeam().trim();
-        if (assigned.isBlank() || "Unassigned".equalsIgnoreCase(assigned)) return false;
-        return assigned.equalsIgnoreCase(technicianName)
-                || assigned.toLowerCase(Locale.ROOT).contains(technicianName.toLowerCase(Locale.ROOT));
+    private Map<String, FieldTeam> indexTeamsByName(List<FieldTeam> teams) {
+        Map<String, FieldTeam> indexed = new LinkedHashMap<>();
+        for (FieldTeam team : teams) {
+            if (team.getName() == null || team.getName().isBlank()) continue;
+            indexed.put(team.getName().trim().toLowerCase(Locale.ROOT), team);
+        }
+        return indexed;
+    }
+
+    private boolean isIncidentAssignedToTechnicianUser(
+            Incident incident,
+            String technicianUserId,
+            Map<String, FieldTeam> teamsByName
+    ) {
+        if (technicianUserId == null || technicianUserId.isBlank()) return false;
+        String assignedTeamName = incident.getAssignedTeam() == null ? "" : incident.getAssignedTeam().trim();
+        if (assignedTeamName.isBlank() || "Unassigned".equalsIgnoreCase(assignedTeamName)) return false;
+        FieldTeam team = teamsByName.get(assignedTeamName.toLowerCase(Locale.ROOT));
+        if (team == null) return false;
+        return memberIdsOfTeam(team).contains(technicianUserId);
+    }
+
+    private Set<String> memberIdsOfTeam(FieldTeam team) {
+        Set<String> ids = new LinkedHashSet<>(team.getMemberUserIds());
+        if (team.getLeadUserId() != null && !team.getLeadUserId().isBlank()) {
+            ids.add(team.getLeadUserId().trim());
+        }
+        return ids;
+    }
+
+    private List<Map<String, String>> listFieldStaff(String requesterEmail, String requesterRole) {
+        try {
+            HttpHeaders headers = new HttpHeaders();
+            if (requesterEmail != null && !requesterEmail.isBlank()) {
+                headers.set("X-User-Email", requesterEmail);
+            }
+            if (requesterRole != null && !requesterRole.isBlank()) {
+                headers.set("X-User-Role", requesterRole);
+            }
+            ResponseEntity<List<Map<String, String>>> response = restTemplate.exchange(
+                    authFieldStaffEndpoint,
+                    HttpMethod.GET,
+                    new HttpEntity<>(headers),
+                    new ParameterizedTypeReference<>() {
+                    }
+            );
+            List<Map<String, String>> body = response.getBody();
+            return body == null ? List.of() : body;
+        } catch (Exception ex) {
+            log.warn("Failed to load field staff for overall reports: {}", ex.getMessage());
+            return List.of();
+        }
     }
 
     private long averageCompletionRate(List<Map<String, Object>> rows) {

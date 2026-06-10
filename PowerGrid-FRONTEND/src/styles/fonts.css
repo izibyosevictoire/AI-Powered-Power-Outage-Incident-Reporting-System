@@ -1,0 +1,4 @@
+/* Times New Roman — system serif stack for REG / formal utility UI */
+:root {
+  --font-serif: "Times New Roman", Times, "Liberation Serif", Georgia, serif;
+}

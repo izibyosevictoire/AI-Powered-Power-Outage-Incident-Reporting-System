@@ -92,7 +92,7 @@ export default function OutageMap() {
           <CardContent className="p-0">
             <div className="relative h-[600px] bg-gray-100 rounded-lg overflow-hidden">
               {/* Mock Map Background */}
-              <div className="absolute inset-0 bg-gradient-to-br from-blue-50 to-green-50">
+              <div className="absolute inset-0 bg-gradient-to-br from-[#EAF3FC] to-green-50">
                 {/* Grid lines for map effect */}
                 <div className="absolute inset-0" style={{
                   backgroundImage: 'linear-gradient(rgba(0,0,0,0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(0,0,0,0.05) 1px, transparent 1px)',
@@ -177,7 +177,7 @@ export default function OutageMap() {
                   key={outage.id}
                   className={`p-3 border-2 rounded-lg cursor-pointer transition-colors ${
                     selectedOutage === outage.id
-                      ? "border-blue-500 bg-blue-50"
+                      ? "border-[#EAF3FC]0 bg-[#EAF3FC]"
                       : "border-gray-200 hover:border-gray-300"
                   }`}
                   onClick={() => setSelectedOutage(outage.id)}

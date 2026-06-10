@@ -91,7 +91,7 @@ export default function UserManagement() {
       case "Manager":
         return "bg-purple-100 text-purple-800";
       case "Supervisor":
-        return "bg-blue-100 text-blue-800";
+        return "bg-[#EAF3FC] text-gray-900";
       case "Operational Staff":
         return "bg-green-100 text-green-800";
       default:
@@ -258,8 +258,8 @@ export default function UserManagement() {
                 >
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-3 mb-2">
-                      <div className="w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center flex-shrink-0">
-                        <span className="text-sm font-medium text-blue-600">
+                      <div className="w-10 h-10 bg-[#EAF3FC] rounded-full flex items-center justify-center flex-shrink-0">
+                        <span className="text-sm font-medium text-[#005BAA]">
                           {user.name
                             .split(" ")
                             .map((n) => n[0])

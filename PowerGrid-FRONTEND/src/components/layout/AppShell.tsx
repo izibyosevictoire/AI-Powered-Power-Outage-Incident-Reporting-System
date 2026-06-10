@@ -219,11 +219,11 @@ export function AppShell() {
       ) : null}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex shrink-0 items-center justify-between border-b border-blue-100 bg-white px-4 py-4 lg:px-6">
+        <header className="flex shrink-0 items-center justify-between border-b border-gray-100 bg-white px-4 py-4 lg:px-6">
           <div className="flex items-center gap-3">
             <button
               type="button"
-              className="rounded-md border border-blue-200 p-2 text-[#005BAA] lg:hidden"
+              className="rounded-md border border-gray-200 p-2 text-[#005BAA] lg:hidden"
               onClick={() => setMobileOpen((value) => !value)}
             >
               {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}

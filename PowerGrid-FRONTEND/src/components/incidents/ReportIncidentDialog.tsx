@@ -29,9 +29,9 @@ export function ReportIncidentDialog({ open, onOpenChange, onSubmitted }: Report
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
         {submitted ? (
           <div className="py-2 text-center">
-            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-blue-100 text-2xl text-[#005BAA]">✓</div>
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#EAF3FC] text-2xl text-[#005BAA]">✓</div>
             <DialogHeader className="mt-4 items-center text-center">
-              <DialogTitle className="text-[#003F7D]">Incident reported</DialogTitle>
+              <DialogTitle className="text-gray-900">Incident reported</DialogTitle>
               <DialogDescription>Your report has been recorded. Reference: {submitted.referenceNumber}</DialogDescription>
             </DialogHeader>
             {submitted.latitude != null && submitted.longitude != null ? (
@@ -40,7 +40,7 @@ export function ReportIncidentDialog({ open, onOpenChange, onSubmitted }: Report
                   incidentId={submitted.referenceNumber}
                   latitude={submitted.latitude}
                   longitude={submitted.longitude}
-                  className="inline-flex items-center gap-1 text-[13px] font-semibold text-[#005BAA] hover:text-[#003F7D] hover:underline"
+                  className="inline-flex items-center gap-1 text-[13px] font-semibold text-[#005BAA] hover:text-gray-900 hover:underline"
                 />
               </div>
             ) : null}
@@ -64,7 +64,7 @@ export function ReportIncidentDialog({ open, onOpenChange, onSubmitted }: Report
         ) : (
           <>
             <DialogHeader>
-              <DialogTitle className="text-[#003F7D]">Report incident</DialogTitle>
+              <DialogTitle className="text-gray-900">Report incident</DialogTitle>
               <DialogDescription>Submit an outage or electrical issue in your area.</DialogDescription>
             </DialogHeader>
             <ReportIncidentForm

@@ -45,7 +45,7 @@ export function SettingsToggleRow({ label, description, checked, disabled, onCon
 
   return (
     <>
-      <div className="flex items-start justify-between gap-3 rounded-lg border border-blue-100 bg-[#F8FBFF]/60 px-3 py-2.5">
+      <div className="flex items-start justify-between gap-3 rounded-lg border border-gray-100 bg-[#FFFFFF]/60 px-3 py-2.5">
         <div className="min-w-0 flex-1">
           <p className="text-xs font-semibold text-gray-900">{label}</p>
           <p className="mt-0.5 text-[11px] leading-snug text-gray-600">{description}</p>
@@ -88,7 +88,7 @@ export function SettingsToggleRow({ label, description, checked, disabled, onCon
               }}
               className="bg-[#005BAA] hover:bg-[#003F7D]"
             >
-              {saving ? "Saving…" : "Yes, continue"}
+              {saving ? "Saving..." : "Yes, continue"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

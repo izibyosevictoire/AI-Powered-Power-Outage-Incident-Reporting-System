@@ -22,7 +22,7 @@ const articles = [
     views: 987,
     helpful: 142,
     icon: BookOpen,
-    color: "text-blue-600",
+    color: "text-[#005BAA]",
     content: "Learn how to quickly report power outages through various channels...",
   },
   {
@@ -145,7 +145,7 @@ export default function KnowledgeBase() {
                   onClick={() => setSelectedCategory(category.name)}
                   className={`w-full text-left px-3 py-2 rounded-lg transition-colors ${
                     selectedCategory === category.name
-                      ? "bg-blue-50 text-blue-600 font-medium"
+                      ? "bg-[#EAF3FC] text-[#005BAA] font-medium"
                       : "text-gray-700 hover:bg-gray-50"
                   }`}
                 >
@@ -177,7 +177,7 @@ export default function KnowledgeBase() {
                   return (
                     <div
                       key={article.id}
-                      className="p-4 border border-gray-200 rounded-lg hover:border-blue-500 hover:shadow-md transition-all cursor-pointer"
+                      className="p-4 border border-gray-200 rounded-lg hover:border-[#EAF3FC]0 hover:shadow-md transition-all cursor-pointer"
                     >
                       <div className="flex items-start gap-3 mb-3">
                         <div className={`p-2 bg-gray-50 rounded-lg ${article.color}`}>
@@ -228,10 +228,10 @@ export default function KnowledgeBase() {
           </Card>
 
           {/* Contact Support */}
-          <Card className="bg-blue-50 border-blue-200">
+          <Card className="bg-[#EAF3FC] border-gray-200">
             <CardContent className="p-6">
               <div className="flex items-start gap-4">
-                <div className="p-3 bg-blue-600 rounded-lg">
+                <div className="p-3 bg-[#005BAA] rounded-lg">
                   <Phone className="w-6 h-6 text-white" />
                 </div>
                 <div className="flex-1">

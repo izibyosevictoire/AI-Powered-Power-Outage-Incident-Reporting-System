@@ -181,9 +181,9 @@ export function OutageMapPage() {
 
         <div>
 
-          <h1 className="text-xl font-bold text-[#003F7D]">Outage Map</h1>
+          <h1 className="text-xl font-bold text-gray-900">Outage Map</h1>
 
-          <p className="text-xs text-[#005BAA]">Rwanda only — pins show GPS and address-reported incidents.</p>
+          <p className="text-xs text-[#005BAA]">Rwanda only  -  pins show GPS and address-reported incidents.</p>
 
         </div>
 
@@ -197,7 +197,7 @@ export function OutageMapPage() {
 
       <div className="flex w-full min-w-0 flex-col gap-4 lg:flex-row lg:items-stretch">
 
-        <section className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-lg border border-blue-100 bg-white shadow-sm">
+        <section className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-lg border border-gray-100 bg-white shadow-sm">
 
           <div className="relative h-[480px] w-full lg:h-[560px]">
 
@@ -276,7 +276,7 @@ export function OutageMapPage() {
 
                       <p className="text-gray-600">
 
-                        {item.hasGpsPin ? "GPS pin" : "Address"} · {item.severity}
+                        {item.hasGpsPin ? "GPS pin" : "Address"} | {item.severity}
 
                       </p>
 
@@ -342,11 +342,11 @@ export function OutageMapPage() {
 
 
 
-        <section className="flex min-h-0 w-full min-w-0 flex-col overflow-hidden rounded-lg border border-blue-100 bg-white shadow-sm lg:w-80 lg:shrink-0 lg:self-stretch lg:max-h-[560px]">
+        <section className="flex min-h-0 w-full min-w-0 flex-col overflow-hidden rounded-lg border border-gray-100 bg-white shadow-sm lg:w-80 lg:shrink-0 lg:self-stretch lg:max-h-[560px]">
 
-          <header className="shrink-0 border-b border-blue-100 px-3 py-2.5">
+          <header className="shrink-0 border-b border-gray-100 px-3 py-2.5">
 
-            <h2 className="text-sm font-semibold text-[#003F7D]">Active Outages</h2>
+            <h2 className="text-sm font-semibold text-gray-900">Active Outages</h2>
 
             <p className="text-[11px] text-[#005BAA]">{outages.length} on map</p>
 
@@ -374,7 +374,7 @@ export function OutageMapPage() {
 
                     className={`w-full rounded-lg border p-2.5 text-left transition-colors ${
 
-                      selected === item.id ? "border-blue-300 bg-blue-50" : "border-gray-200 bg-white hover:border-gray-300"
+                      selected === item.id ? "border-gray-300 bg-[#EAF3FC]" : "border-gray-200 bg-white hover:border-gray-300"
 
                     }`}
 
@@ -404,7 +404,7 @@ export function OutageMapPage() {
 
                     <p className="mt-0.5 text-[11px] text-gray-600">
 
-                      {item.customers} customers · {item.hasGpsPin ? "GPS pin" : "Address"}
+                      {item.customers} customers | {item.hasGpsPin ? "GPS pin" : "Address"}
 
                     </p>
 
@@ -419,7 +419,7 @@ export function OutageMapPage() {
           </div>
 
           {outages.length > 0 ? (
-            <footer className="shrink-0 border-t border-blue-100 bg-[#F8FBFF] px-3 py-2.5">
+            <footer className="shrink-0 border-t border-gray-100 bg-[#FFFFFF] px-3 py-2.5">
               <ListPagination
                 compact
                 page={outagesPagination.page}

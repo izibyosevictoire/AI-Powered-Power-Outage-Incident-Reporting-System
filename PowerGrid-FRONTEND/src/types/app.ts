@@ -24,7 +24,7 @@ export interface NavItem {
 export interface Incident {
   /** Internal id (UUID) for staff routes and API when needed. */
   id: string;
-  /** Per-customer display reference: INC-1, INC-2, … */
+  /** Per-customer display reference: INC-1, INC-2, ... */
   referenceNumber: string;
   type: string;
   location: string;

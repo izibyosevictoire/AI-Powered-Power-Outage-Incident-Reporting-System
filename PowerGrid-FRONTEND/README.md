@@ -1,24 +1,10 @@
-
- #### how to run my project 
-
- cd "C:\Users\vizib\OneDrive\Documents\FINAL-YEAR-PROJECT\backend\service-registry"
-$env:Path += ";C:\Users\vizib\Downloads\apache-maven-3.9.15-bin\apache-maven-3.9.15\bin"
+cd "C:\Users\vizib\OneDrive\Documents\AI-Powered-Power-Outage-Incident-Reporting-System\backend\service-registry"
 mvn spring-boot:run
 
-cd "C:\Users\vizib\OneDrive\Documents\FINAL-YEAR-PROJECT\backend\api-gateway"
-$env:Path += ";C:\Users\vizib\Downloads\apache-maven-3.9.15-bin\apache-maven-3.9.15\bin"
+cd "C:\Users\vizib\OneDrive\Documents\AI-Powered-Power-Outage-Incident-Reporting-System\backend\api-gateway"
 mvn spring-boot:run
 
-
-  cd "C:\Users\vizib\OneDrive\Documents\FINAL-YEAR-PROJECT\backend\incident-service"
-$env:INCIDENT_DB_HOST="localhost"
-$env:INCIDENT_DB_PORT="5432"
-$env:INCIDENT_DB_NAME="powergrid_incident"
-$env:INCIDENT_DB_USERNAME="postgres"
-$env:INCIDENT_DB_PASSWORD="12345"
-mvn spring-boot:run
-
-cd "C:\Users\vizib\OneDrive\Documents\FINAL-YEAR-PROJECT\backend\auth-service"
+cd "C:\Users\vizib\OneDrive\Documents\AI-Powered-Power-Outage-Incident-Reporting-System\backend\auth-service"
 $env:AUTH_DB_HOST="localhost"
 $env:AUTH_DB_PORT="5432"
 $env:AUTH_DB_NAME="powergrid_auth"
@@ -26,9 +12,21 @@ $env:AUTH_DB_USERNAME="postgres"
 $env:AUTH_DB_PASSWORD="12345"
 mvn spring-boot:run
 
+cd "C:\Users\vizib\OneDrive\Documents\AI-Powered-Power-Outage-Incident-Reporting-System\backend\incident-service"
+$env:INCIDENT_DB_HOST="localhost"
+$env:INCIDENT_DB_PORT="5432"
+$env:INCIDENT_DB_NAME="powergrid_incident"
+$env:INCIDENT_DB_USERNAME="postgres"
+$env:INCIDENT_DB_PASSWORD="12345"
+mvn spring-boot:run
 
-cd "C:\Users\vizib\OneDrive\Documents\FINAL-YEAR-PROJECT\backend\ai-service"
-& "$env:LOCALAPPDATA\Programs\Python\Python312\python.exe" -m uvicorn app.main:app --reload --port 8090
+
+
+cd "C:\Users\vizib\OneDrive\Documents\AI-Powered-Power-Outage-Incident-Reporting-System\backend\ai-service"
+python -m uvicorn app.main:app --reload --port 8090
+
+cd "C:\Users\vizib\OneDrive\Documents\AI-Powered-Power-Outage-Incident-Reporting-System\PowerGrid-FRONTEND"
+npm run dev
 
 
 

@@ -47,12 +47,47 @@ body::-webkit-scrollbar,
 button[class*="bg-white"]:hover,
 button[class*="hover:bg-gray-50"]:hover,
 button[class*="hover:bg-gray-100"]:hover,
-button[class*="hover:bg-blue-50"]:hover,
+button[class*="hover:bg-gray-50"]:hover,
 a[class*="bg-white"]:hover,
 a[class*="hover:bg-gray-50"]:hover,
 a[class*="hover:bg-gray-100"]:hover,
-a[class*="hover:bg-blue-50"]:hover {
+a[class*="hover:bg-gray-50"]:hover {
   background-color: #eaf3fc !important;
   color: #003f7d !important;
   border-color: #bfd8ef !important;
+}
+
+/* Semantic messages — use these instead of raw red for non-errors */
+.msg-error-panel {
+  @apply rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm font-normal text-red-900;
+}
+.msg-warning-panel {
+  @apply rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm font-normal text-amber-950;
+}
+.msg-info-panel {
+  @apply rounded-lg border border-blue-100 bg-[#EAF3FC] px-3 py-2 text-sm font-normal text-[#003F7D];
+}
+.msg-success-panel {
+  @apply rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-normal text-emerald-900;
+}
+.msg-error-inline {
+  @apply text-sm font-medium text-red-800;
+}
+.msg-warning-inline {
+  @apply text-sm font-medium text-amber-900;
+}
+.msg-info-inline {
+  @apply text-sm font-medium text-[#005BAA];
+}
+.msg-success-inline {
+  @apply text-sm font-medium text-emerald-800;
+}
+.msg-compact-error {
+  @apply text-[11px] font-medium text-red-800;
+}
+.msg-compact-info {
+  @apply text-[11px] font-medium text-[#005BAA];
+}
+.msg-compact-warning {
+  @apply text-[11px] font-medium text-amber-900;
 }

@@ -67,13 +67,13 @@ export function SecurityAuditPage() {
     <div className="space-y-6">
       <PageHeader
         title="Security & Audit"
-        subtitle="Live activity from the database — logins, user changes, and permission updates."
+        subtitle="Live activity from the database  -  logins, user changes, and permission updates."
       />
-      {error ? <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p> : null}
-      {loading && logs.length === 0 ? <p className="text-sm text-gray-500">Loading audit data…</p> : null}
+      {error ? <p className="rounded-lg border border-gray-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p> : null}
+      {loading && logs.length === 0 ? <p className="text-sm text-gray-500">Loading audit data...</p> : null}
 
       {userFilter ? (
-        <p className="flex flex-wrap items-center gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm text-[#003F7D]">
+        <p className="flex flex-wrap items-center gap-2 rounded-lg border border-gray-200 bg-[#EAF3FC] px-3 py-2 text-sm text-gray-900">
           Showing events for <span className="font-semibold">{userFilter}</span>
           <button type="button" onClick={() => setSearchParams({})} className="text-xs font-medium text-[#005BAA] hover:underline">
             Clear filter
@@ -125,7 +125,7 @@ export function SecurityAuditPage() {
                   </div>
                   <p className="mt-1 text-sm text-gray-700">{log.action}</p>
                   <p className="mt-1 text-xs text-gray-500">
-                    {log.timestamp} · {log.user} · {log.target}
+                    {log.timestamp} | {log.user} | {log.target}
                   </p>
                 </div>
               ))

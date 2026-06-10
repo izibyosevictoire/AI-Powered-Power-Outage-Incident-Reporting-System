@@ -1,6 +1,6 @@
 import type { NavItem, UserRole } from "../types/app";
 
-/** Route → permission key (must match auth-service permission_grants). */
+/** Route -> permission key (must match auth-service permission_grants). */
 export const PATH_PERMISSION: Record<string, string> = {
   "/dashboard": "dashboard.view",
   "/report": "incident.create_with_evidence",

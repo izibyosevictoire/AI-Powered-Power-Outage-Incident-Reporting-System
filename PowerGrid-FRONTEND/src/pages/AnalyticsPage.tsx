@@ -91,7 +91,7 @@ export function AnalyticsPage() {
           </button>
         }
       />
-      {error ? <p className="text-sm font-medium text-red-600">{error}</p> : null}
+      {error ? <p className="msg-error-inline">{error}</p> : null}
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         {kpis.map((item) => (

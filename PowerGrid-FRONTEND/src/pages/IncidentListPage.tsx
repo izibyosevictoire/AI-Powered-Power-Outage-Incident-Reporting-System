@@ -18,8 +18,8 @@ function pill(value: string) {
   if (value === "Critical") return "bg-red-100 text-red-800";
   if (value === "High") return "bg-orange-100 text-orange-800";
   if (value === "Medium") return "bg-yellow-100 text-yellow-800";
-  if (value === "Resolved") return "bg-blue-100 text-blue-800";
-  if (value === "In Progress") return "bg-blue-100 text-blue-800";
+  if (value === "Resolved") return "bg-[#EAF3FC] text-gray-900";
+  if (value === "In Progress") return "bg-[#EAF3FC] text-gray-900";
   if (value === "Assigned") return "bg-purple-100 text-purple-800";
   return "bg-gray-100 text-gray-700";
 }
@@ -225,8 +225,8 @@ export function IncidentListPage() {
           </select>
         </div>
         {canGenerateOperationalReport ? (
-          <div className="mt-4 rounded-lg border border-blue-100 bg-[#F8FBFF] p-3">
-            <p className="text-xs font-semibold text-[#003F7D]">Operational Report Export</p>
+          <div className="mt-4 rounded-lg border border-gray-100 bg-[#FFFFFF] p-3">
+            <p className="text-xs font-semibold text-gray-900">Operational Report Export</p>
             <p className="mt-1 text-xs text-gray-600">
               Generate a report for one incident or all incidents assigned to your team.
             </p>
@@ -241,7 +241,7 @@ export function IncidentListPage() {
                   <option value="">Select incident</option>
                   {rows.map((incident) => (
                     <option key={incident.id} value={incident.id}>
-                      {incidentLabel(incident)} · {incident.type}
+                      {incidentLabel(incident)} | {incident.type}
                     </option>
                   ))}
                 </select>
@@ -254,11 +254,12 @@ export function IncidentListPage() {
                   if (!target) return;
                   try {
                     setExportingReport(true);
+                    const label = incidentLabel(target);
                     await downloadBrandedPdf(
-                      `operational-report-${target.id}.pdf`,
-                      `Operational Report - ${target.id}`,
+                      `operational-report-${label}.pdf`,
+                      `Operational Report - ${label}`,
                       [
-                        `Incident ID: ${target.id}`,
+                        `Incident Reference: ${label}`,
                         `Type: ${target.type}`,
                         `Status: ${target.status}`,
                         `Priority: ${target.priority}`,
@@ -324,7 +325,7 @@ export function IncidentListPage() {
         {loading ? <p className="text-sm text-gray-600">Loading incidents...</p> : null}
         {loadError ? <p className="mb-3 text-sm font-medium text-red-600">{loadError}</p> : null}
         {rows.length === 0 && !loading ? (
-          <p className="rounded-2xl border border-dashed border-blue-200 bg-blue-50/30 py-10 text-center text-sm text-gray-600">
+          <p className="rounded-2xl border border-dashed border-gray-200 bg-[#EAF3FC]/30 py-10 text-center text-sm text-gray-600">
             No incidents match your filters.
           </p>
         ) : (
@@ -334,12 +335,12 @@ export function IncidentListPage() {
                 <Link
                   key={incident.id}
                   to={incidentDetailPath(incident, user?.role)}
-                  className="block rounded-2xl border border-blue-100/80 bg-gradient-to-r from-white to-[#f8fbff] p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-blue-200 hover:shadow-md"
+                  className="block rounded-2xl border border-gray-100/80 bg-gradient-to-r from-white to-[#f8fbff] p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-gray-200 hover:shadow-md"
                 >
                   <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <p className="font-semibold text-[#003F7D]">{incidentLabel(incident)}</p>
+                        <p className="font-semibold text-gray-900">{incidentLabel(incident)}</p>
                         <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${pill(incident.priority)}`}>
                           {incident.priority}
                         </span>
@@ -350,7 +351,7 @@ export function IncidentListPage() {
                       <p className="mt-1.5 text-sm font-medium text-[#005BAA]">{incident.type}</p>
                       <p className="mt-1 text-sm text-gray-600">{incident.location}</p>
                     </div>
-                    <div className="rounded-xl bg-white/80 px-3 py-2 text-[12px] text-gray-600 ring-1 ring-blue-100/80">
+                    <div className="rounded-xl bg-white/80 px-3 py-2 text-[12px] text-gray-600 ring-1 ring-gray-200/80">
                       <p>
                         <span className="font-medium text-gray-700">Assigned:</span> {incident.assignedTo}
                       </p>
@@ -377,14 +378,14 @@ export function IncidentListPage() {
       {user?.role === "technician" ? (
         <SurfaceCard title={`Technician Alerts (${technicianAlerts.length})`} subtitle="Assignment and deadline timer notifications">
           <p className="mb-2 text-xs text-gray-500">
-            Auto-refresh every 15s{lastSync ? ` · Last synced ${lastSync.toLocaleTimeString()}` : ""}.
+            Auto-refresh every 15s{lastSync ? ` | Last synced ${lastSync.toLocaleTimeString()}` : ""}.
           </p>
           <div className="space-y-2">
             {technicianAlertsPagination.paginatedItems.map((alert) => (
               <div
                 key={alert.id}
                 className={`rounded-lg border p-3 text-sm ${
-                  alert.tone === "red" ? "border-red-200 bg-red-50 text-red-700" : "border-amber-200 bg-amber-50 text-amber-700"
+                  alert.tone === "red" ? "border-gray-200 bg-red-50 text-red-700" : "border-amber-200 bg-amber-50 text-amber-700"
                 }`}
               >
                 {alert.message}{" "}

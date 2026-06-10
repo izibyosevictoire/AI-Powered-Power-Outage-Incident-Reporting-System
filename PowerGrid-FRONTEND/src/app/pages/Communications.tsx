@@ -90,7 +90,7 @@ export default function Communications() {
         <Card>
           <CardContent className="p-4">
             <div className="flex items-center gap-3">
-              <MessageSquare className="w-8 h-8 text-blue-600" />
+              <MessageSquare className="w-8 h-8 text-[#005BAA]" />
               <div>
                 <p className="text-sm text-gray-600">Total Sent</p>
                 <p className="text-2xl font-bold text-gray-900">1,243</p>

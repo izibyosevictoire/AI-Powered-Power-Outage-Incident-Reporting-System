@@ -44,7 +44,7 @@ export function ContactForm({ onSuccess }: ContactFormProps) {
       }}
     >
       {error ? (
-        <p className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+        <p className="msg-error-panel flex items-center gap-2">
           <AlertCircle className="h-4 w-4 shrink-0" />
           {error}
         </p>

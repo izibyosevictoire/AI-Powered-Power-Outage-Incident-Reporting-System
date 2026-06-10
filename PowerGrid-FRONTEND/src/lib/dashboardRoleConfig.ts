@@ -113,7 +113,7 @@ export function summaryLineForRole(incidents: Incident[], user: User, teamNames:
 
   switch (user.role) {
     case "customer": {
-      if (scoped.length === 0) return "You have no reported incidents yet — report an outage to get started.";
+      if (scoped.length === 0) return "You have no reported incidents yet  -  report an outage to get started.";
       if (open.length === 0) return `All ${scoped.length} of your report(s) are resolved.`;
       return `You have ${open.length} open report(s) and ${scoped.length - open.length} resolved.`;
     }
@@ -126,14 +126,14 @@ export function summaryLineForRole(incidents: Incident[], user: User, teamNames:
       const critical = open.filter((i) => i.priority === "Critical" || i.priority === "High");
       const scope = user.department ? ` in ${user.department}` : "";
       if (open.length === 0) return `No active incidents${scope}.`;
-      return `${open.length} active incident(s)${scope}${unassigned.length > 0 ? ` · ${unassigned.length} need dispatch` : ""}${critical.length > 0 ? ` · ${critical.length} high priority` : ""}.`;
+      return `${open.length} active incident(s)${scope}${unassigned.length > 0 ? `  |  ${unassigned.length} need dispatch` : ""}${critical.length > 0 ? `  |  ${critical.length} high priority` : ""}.`;
     }
     default: {
       const allOpen = incidents.filter(isOpen);
       const unassigned = allOpen.filter((i) => i.assignedTo === "Unassigned");
       const affected = allOpen.reduce((sum, i) => sum + (i.affectedCustomers ?? 0), 0);
       if (incidents.length === 0) return "No incidents in the system yet.";
-      return `${allOpen.length} active across the network · ${unassigned.length} unassigned · ~${affected.toLocaleString()} customers affected.`;
+      return `${allOpen.length} active across the network  |  ${unassigned.length} unassigned  |  ~${affected.toLocaleString()} customers affected.`;
     }
   }
 }
@@ -380,7 +380,7 @@ export function notificationsForRole(incidents: Incident[], user: User, teamName
     items.push({
       id: `${incident.id}-feed`,
       title: `Update: ${incident.status}`,
-      message: `${incident.referenceNumber} — ${incident.type} (${incident.district}).`,
+      message: `${incident.referenceNumber}  -  ${incident.type} (${incident.district}).`,
       tone: "info",
     });
   }

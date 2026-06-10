@@ -50,7 +50,7 @@ function isReady(t: TechnicianRow) {
 }
 
 function statusColor(status: string) {
-  if (status === "Available") return "bg-[#EAF3FC] text-[#003F7D]";
+  if (status === "Available") return "bg-[#EAF3FC] text-gray-900";
   if (status === "Assigned") return "bg-amber-100 text-amber-700";
   return "bg-gray-100 text-gray-700";
 }
@@ -58,7 +58,7 @@ function statusColor(status: string) {
 function priorityTone(priority: string) {
   if (priority === "Critical") return "bg-red-100 text-red-700";
   if (priority === "High") return "bg-orange-100 text-orange-700";
-  return "bg-[#EAF3FC] text-[#003F7D]";
+  return "bg-[#EAF3FC] text-gray-900";
 }
 
 export function ResourcesPage() {
@@ -243,7 +243,7 @@ export function ResourcesPage() {
     return (
       <div className="flex min-h-[40vh] items-center justify-center text-sm text-gray-600">
         <Loader2 className="mr-2 h-5 w-5 animate-spin text-[#005BAA]" />
-        Loading…
+        Loading...
       </div>
     );
   }
@@ -261,7 +261,7 @@ export function ResourcesPage() {
         subtitle="Assign the nearest crew to open incidents. Manage teams under the Teams tab."
       />
 
-      {error ? <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p> : null}
+      {error ? <p className="rounded-lg border border-gray-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p> : null}
       {success ? (
         <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{success}</p>
       ) : null}
@@ -269,7 +269,7 @@ export function ResourcesPage() {
       {incompleteCount > 0 ? (
         <p className="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
           <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-          {incompleteCount} technician(s) missing work address — fix in User Management.
+          {incompleteCount} technician(s) missing work address  -  fix in User Management.
         </p>
       ) : null}
 
@@ -294,7 +294,7 @@ export function ResourcesPage() {
             type="button"
             onClick={() => setTab(id)}
             className={`flex items-center gap-1.5 rounded-md px-3 py-2 text-sm font-medium transition ${
-              tab === id ? "bg-white text-[#003F7D] shadow-sm" : "text-gray-600 hover:text-gray-900"
+              tab === id ? "bg-white text-gray-900 shadow-sm" : "text-gray-600 hover:text-gray-900"
             }`}
           >
             <Icon className="h-4 w-4" />
@@ -323,7 +323,7 @@ export function ResourcesPage() {
                       <div>
                         <p className="text-sm font-semibold text-gray-900">{incident.id}</p>
                         <p className="text-xs text-gray-600">
-                          {incident.area} · {incident.type}
+                          {incident.area} | {incident.type}
                         </p>
                         <p className="mt-0.5 text-xs text-gray-500">
                           {incident.assignedTo === "Unassigned" ? "Needs crew" : `Assigned: ${incident.assignedTo}`}
@@ -346,25 +346,25 @@ export function ResourcesPage() {
             )}
           </SurfaceCard>
 
-          <SurfaceCard title="Assign crew" subtitle={selectedIncident ? `${selectedIncident.id} · ${selectedIncident.area}` : "Pick an incident first"}>
+          <SurfaceCard title="Assign crew" subtitle={selectedIncident ? `${selectedIncident.id} | ${selectedIncident.area}` : "Pick an incident first"}>
             {!selectedIncident ? (
               <p className="text-sm text-gray-500">Select an incident from the list.</p>
             ) : (
               <div className="space-y-4">
                 {recommendationLoading ? (
-                  <div className="flex items-center gap-2 rounded-lg bg-[#EAF3FC] px-3 py-2 text-sm text-[#003F7D]">
+                  <div className="flex items-center gap-2 rounded-lg bg-[#EAF3FC] px-3 py-2 text-sm text-gray-900">
                     <Loader2 className="h-4 w-4 animate-spin" />
-                    Finding nearest crew…
+                    Finding nearest crew...
                   </div>
                 ) : recommendation ? (
-                  <div className="rounded-lg border border-blue-100 bg-[#EAF3FC] p-3">
+                  <div className="rounded-lg border border-gray-100 bg-[#EAF3FC] p-3">
                     <div className="flex items-start gap-2">
                       <Sparkles className="mt-0.5 h-4 w-4 text-[#005BAA]" />
                       <div className="min-w-0 flex-1">
-                        <p className="text-xs font-medium text-[#005BAA]">AI pick · {recommendation.confidenceScore}% match</p>
-                        <p className="font-semibold text-[#003F7D]">{recommendation.recommendedTeamName}</p>
-                        <p className="text-xs text-[#003F7D]">
-                          ETA ~{recommendation.etaMinutes} min · ~{recommendation.distanceKm} km
+                        <p className="text-xs font-medium text-[#005BAA]">AI pick | {recommendation.confidenceScore}% match</p>
+                        <p className="font-semibold text-gray-900">{recommendation.recommendedTeamName}</p>
+                        <p className="text-xs text-gray-900">
+                          ETA ~{recommendation.etaMinutes} min | ~{recommendation.distanceKm} km
                         </p>
                         <button
                           type="button"
@@ -390,7 +390,7 @@ export function ResourcesPage() {
                     {teams.length === 0 ? <option value="">No teams</option> : null}
                     {teams.map((team) => (
                       <option key={team.id} value={team.id}>
-                        {team.name} · {team.baseDistrict} ({team.status})
+                        {team.name} | {team.baseDistrict} ({team.status})
                       </option>
                     ))}
                   </select>
@@ -398,7 +398,7 @@ export function ResourcesPage() {
 
                 {selectedTeam ? (
                   <p className="text-xs text-gray-600">
-                    {selectedTeam.name} → {selectedIncident.area} · {selectedTeam.memberCount} technicians · Lead: {selectedTeam.leadName}
+                    {selectedTeam.name} to {selectedIncident.area} | {selectedTeam.memberCount} technicians | Lead: {selectedTeam.leadName}
                   </p>
                 ) : null}
 
@@ -409,7 +409,7 @@ export function ResourcesPage() {
                     onClick={() => void dispatch()}
                     className="rounded-md bg-[#005BAA] px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
                   >
-                    {saving ? "Assigning…" : "Assign crew"}
+                    {saving ? "Assigning..." : "Assign crew"}
                   </button>
                   {selectedIncident?.assignedTo !== "Unassigned" ? (
                     <span className="text-[11px] text-gray-500">Current: {selectedIncident.assignedTo}</span>
@@ -418,7 +418,7 @@ export function ResourcesPage() {
 
                 {teams.length === 0 ? (
                   <button type="button" onClick={() => setTab("teams")} className="text-xs font-medium text-[#005BAA] hover:underline">
-                    Go to Teams tab to create a crew →
+                    Go to Teams tab to create a crew.
                   </button>
                 ) : null}
               </div>
@@ -466,7 +466,7 @@ export function ResourcesPage() {
                   <option value="">Select lead</option>
                   {readyTechs.map((t) => (
                     <option key={t.id} value={t.id}>
-                      {t.name} · {techWorkAddress(t)}
+                      {t.name} | {techWorkAddress(t)}
                     </option>
                   ))}
                 </select>
@@ -494,7 +494,7 @@ export function ResourcesPage() {
                           }}
                         />
                         <span>
-                          {t.name} · {techWorkAddress(t)}
+                          {t.name} | {techWorkAddress(t)}
                         </span>
                       </label>
                     ))
@@ -503,13 +503,13 @@ export function ResourcesPage() {
               </div>
 
               <button type="button" disabled={saving} onClick={() => void saveTeam()} className="rounded-lg bg-[#005BAA] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
-                {saving ? "Saving…" : editingTeamId ? "Update team" : "Create team"}
+                {saving ? "Saving..." : editingTeamId ? "Update team" : "Create team"}
               </button>
             </div>
           </SurfaceCard>
 
           <div className="space-y-5">
-            <SurfaceCard title="Technicians" subtitle={`${readyTechs.length} ready · ${technicians.length} total`}>
+            <SurfaceCard title="Technicians" subtitle={`${readyTechs.length} ready | ${technicians.length} total`}>
               {technicians.length === 0 ? (
                 <p className="text-sm text-gray-500">Invite technicians in User Management.</p>
               ) : (
@@ -528,7 +528,7 @@ export function ResourcesPage() {
                           <td className="py-2 pr-2">
                             <p className="font-medium text-gray-900">{t.name}</p>
                           </td>
-                          <td className="py-2 pr-2 text-gray-700">{techWorkAddress(t) || "—"}</td>
+                          <td className="py-2 pr-2 text-gray-700">{techWorkAddress(t) || " - "}</td>
                           <td className="py-2">
                             <span className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${isReady(t) ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-800"}`}>
                               {isReady(t) ? "Ready" : "Incomplete"}
@@ -552,7 +552,7 @@ export function ResourcesPage() {
                       <div>
                         <p className="text-sm font-semibold text-gray-900">{team.name}</p>
                         <p className="text-xs text-gray-600">
-                          {team.baseDistrict} · Lead: {team.leadName} · {team.memberCount} members
+                          {team.baseDistrict} | Lead: {team.leadName} | {team.memberCount} members
                         </p>
                       </div>
                       <div className="flex items-center gap-2">
@@ -602,13 +602,13 @@ export function ResourcesPage() {
                 <div key={entry.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-gray-200 px-3 py-2">
                   <div>
                     <p className="text-sm font-medium text-gray-900">
-                      {entry.incident} → {entry.team}
+                      {entry.incident} to {entry.team}
                     </p>
                     <p className="text-xs text-gray-500">
-                      {entry.id} · ETA {entry.eta} · {entry.time}
+                      {entry.id} | ETA {entry.eta} | {entry.time}
                     </p>
                   </div>
-                  <span className="rounded bg-[#EAF3FC] px-2 py-0.5 text-[10px] font-medium text-[#003F7D]">{entry.status}</span>
+                  <span className="rounded bg-[#EAF3FC] px-2 py-0.5 text-[10px] font-medium text-gray-900">{entry.status}</span>
                 </div>
               ))}
               <ListPagination
@@ -647,7 +647,7 @@ export function ResourcesPage() {
                 void confirmDeleteTeam();
               }}
             >
-              {deletingTeam ? "Deleting…" : "Delete team"}
+              {deletingTeam ? "Deleting..." : "Delete team"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

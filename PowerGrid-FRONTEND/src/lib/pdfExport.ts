@@ -236,7 +236,7 @@ export async function downloadBrandedPdf(
   doc.save(filename);
 }
 
-/** @deprecated Prefer downloadBrandedPdf — kept for existing call sites */
+/** @deprecated Prefer downloadBrandedPdf  -  kept for existing call sites */
 export function downloadSimplePdf(filename: string, title: string, lines: string[]) {
   void downloadBrandedPdf(filename, title, lines).catch((error) => {
     console.error("PDF export failed:", error);

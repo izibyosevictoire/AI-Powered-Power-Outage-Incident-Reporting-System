@@ -27,7 +27,7 @@ type ForgotPasswordDialogProps = {
 };
 
 const authOutlineButtonClass =
-  "h-8 rounded-lg border border-blue-200/60 px-3 text-[12px] font-semibold text-white transition hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-60";
+  "h-8 rounded-lg border border-gray-200/60 px-3 text-[12px] font-semibold text-white transition hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-60";
 
 export function ForgotPasswordDialog({ open, onOpenChange, defaultEmail = "" }: ForgotPasswordDialogProps) {
   const [email, setEmail] = useState(defaultEmail);

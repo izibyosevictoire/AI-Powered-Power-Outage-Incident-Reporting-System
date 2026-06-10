@@ -1,6 +1,6 @@
 import type { Incident, UserRole } from "../types/app";
 
-/** Customer-facing incident code (INC-1, INC-2, …). */
+/** Customer-facing incident code (INC-1, INC-2, ...). */
 export function incidentLabel(incident: Pick<Incident, "referenceNumber">) {
   return incident.referenceNumber;
 }

@@ -104,7 +104,7 @@ export default function Root() {
                 className={cn(
                   "flex items-center gap-3 px-3 py-2 rounded-lg mb-1 transition-colors",
                   isActive
-                    ? "bg-blue-50 text-blue-600"
+                    ? "bg-[#EAF3FC] text-[#005BAA]"
                     : "text-gray-700 hover:bg-gray-100"
                 )}
               >
@@ -116,8 +116,8 @@ export default function Root() {
         </nav>
         <div className="p-4 border-t border-gray-200">
           <div className="flex items-center gap-3 px-3 py-2 mb-2">
-            <div className="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center">
-              <span className="text-sm font-medium text-blue-600">{getUserInitials(user.name)}</span>
+            <div className="w-8 h-8 rounded-full bg-[#EAF3FC] flex items-center justify-center">
+              <span className="text-sm font-medium text-[#005BAA]">{getUserInitials(user.name)}</span>
             </div>
             <div>
               <p className="text-sm font-medium text-gray-900">{user.name}</p>
@@ -170,7 +170,7 @@ export default function Root() {
                     className={cn(
                       "flex items-center gap-3 px-3 py-2 rounded-lg mb-1 transition-colors",
                       isActive
-                        ? "bg-blue-50 text-blue-600"
+                        ? "bg-[#EAF3FC] text-[#005BAA]"
                         : "text-gray-700 hover:bg-gray-100"
                     )}
                   >

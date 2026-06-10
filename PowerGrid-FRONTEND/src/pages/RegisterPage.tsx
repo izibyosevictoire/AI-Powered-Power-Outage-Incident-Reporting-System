@@ -250,7 +250,7 @@ export function RegisterPage() {
                           setVerificationResent(true);
                           setInfo("Code resent once.");
                         }}
-                        className="rounded-lg border border-blue-200/60 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-60"
+                        className="rounded-lg border border-gray-200/60 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-60"
                       >
                         {verificationResent ? "Resent" : "Resend once"}
                       </button>

@@ -1,4 +1,5 @@
 import type { PropsWithChildren, ReactNode } from "react";
+import { cardClass, cardHeaderClass, sectionSubtitleClass, sectionTitleClass } from "../../lib/brandConfig";
 
 interface SurfaceCardProps extends PropsWithChildren {
   title?: string;
@@ -17,12 +18,12 @@ export function SurfaceCard({
   children,
 }: SurfaceCardProps) {
   return (
-    <section className={`overflow-hidden rounded-lg border border-blue-100 bg-white shadow-sm ${className ?? ""}`}>
+    <section className={`overflow-hidden ${cardClass} ${className ?? ""}`}>
       {(title || subtitle || right) && (
-        <header className="flex flex-wrap items-start justify-between gap-2 border-b border-blue-100 px-4 py-3">
+        <header className={`flex flex-wrap items-start justify-between gap-2 px-4 py-3 ${cardHeaderClass}`}>
           <div>
-            {title ? <h2 className="text-sm font-semibold text-[#003F7D]">{title}</h2> : null}
-            {subtitle ? <p className="mt-0.5 text-xs text-[#005BAA]">{subtitle}</p> : null}
+            {title ? <h2 className={sectionTitleClass}>{title}</h2> : null}
+            {subtitle ? <p className={sectionSubtitleClass}>{subtitle}</p> : null}
           </div>
           {right}
         </header>

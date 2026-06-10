@@ -33,8 +33,8 @@ export default function Settings() {
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="flex items-center gap-6">
-                <div className="w-20 h-20 bg-blue-100 rounded-full flex items-center justify-center">
-                  <span className="text-2xl font-medium text-blue-600">JD</span>
+                <div className="w-20 h-20 bg-[#EAF3FC] rounded-full flex items-center justify-center">
+                  <span className="text-2xl font-medium text-[#005BAA]">JD</span>
                 </div>
                 <div>
                   <Button variant="outline" size="sm">

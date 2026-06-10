@@ -46,7 +46,7 @@ type RwandaCountryFitProps = {
   active: boolean;
 };
 
-/** Fits the whole country in view — used when the map first loads without a pin focus. */
+/** Fits the whole country in view  -  used when the map first loads without a pin focus. */
 export function RwandaCountryFit({ active }: RwandaCountryFitProps) {
   const map = useMap();
 

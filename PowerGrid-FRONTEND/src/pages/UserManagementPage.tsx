@@ -152,7 +152,7 @@ export function UserManagementPage() {
                 }
               }}
             >
-              {deleting ? "Deleting…" : "Delete user"}
+              {deleting ? "Deleting..." : "Delete user"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -162,7 +162,7 @@ export function UserManagementPage() {
         <SurfaceCard title="Roles">
           <div className="space-y-2">
             {roleCounts.length === 0 ? (
-              <p className="text-sm text-gray-500">{loading ? "Loading…" : "No users yet."}</p>
+              <p className="text-sm text-gray-500">{loading ? "Loading..." : "No users yet."}</p>
             ) : (
               roleCounts.map(([name, count]) => (
                 <button
@@ -171,7 +171,7 @@ export function UserManagementPage() {
                   onClick={() => setRoleFilter(name)}
                   className={`flex w-full items-center justify-between rounded-lg border px-3 py-2 text-sm transition-colors ${
                     roleFilter === name
-                      ? "border-[#005BAA] bg-[#EAF3FC] text-[#003F7D]"
+                      ? "border-[#005BAA] bg-[#EAF3FC] text-gray-900"
                       : "border-gray-200 text-gray-700 hover:bg-gray-50"
                   }`}
                 >
@@ -194,10 +194,10 @@ export function UserManagementPage() {
 
         <SurfaceCard title="Users">
           {error ? (
-            <div className="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+            <div className="mb-3 rounded-lg border border-gray-200 bg-red-50 px-3 py-2 text-sm text-red-700">
               <p className="font-medium">{error}</p>
               <p className="mt-1 text-xs text-red-600/90">
-                Your users are not deleted—they are only hidden when the server cannot be reached. The list retries
+                Your users are not deleted - they are only hidden when the server cannot be reached. The list retries
                 automatically every few seconds once the backend is running.
               </p>
               <button
@@ -215,7 +215,7 @@ export function UserManagementPage() {
               <input
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
-                placeholder="Search users…"
+                placeholder="Search users..."
                 className="h-10 flex-1 rounded-lg border border-gray-300 px-3 text-sm text-gray-700"
               />
               <select
@@ -231,7 +231,7 @@ export function UserManagementPage() {
               </select>
             </div>
 
-            {loading ? <p className="text-sm text-gray-500">Loading users…</p> : null}
+            {loading ? <p className="text-sm text-gray-500">Loading users...</p> : null}
 
             {!loading && rows.length === 0 ? (
               <p className="rounded-lg border border-dashed border-gray-300 px-4 py-8 text-center text-sm text-gray-500">
@@ -249,12 +249,12 @@ export function UserManagementPage() {
                   <p className="text-sm text-gray-600">{user.email}</p>
                   <p className="text-xs text-gray-500">
                     {user.role}
-                    {user.phone ? ` · ${user.phone}` : ""}
-                    {user.role === "Technician" && user.region && user.region !== "N/A" ? ` · Work: ${user.region}` : ""}
+                    {user.phone ? ` | ${user.phone}` : ""}
+                    {user.role === "Technician" && user.region && user.region !== "N/A" ? ` | Work: ${user.region}` : ""}
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="rounded-md bg-blue-100 px-2 py-1 text-xs font-medium text-blue-800">
+                  <span className="rounded-md bg-[#EAF3FC] px-2 py-1 text-xs font-medium text-gray-900">
                     {user.status}
                   </span>
                   <button
@@ -275,7 +275,7 @@ export function UserManagementPage() {
                         : undefined
                     }
                     onClick={() => setDeleteUser(user)}
-                    className="rounded-md border border-red-200 px-2.5 py-1 text-xs font-medium text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40"
+                    className="rounded-md border border-gray-200 px-2.5 py-1 text-xs font-medium text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     Delete
                   </button>

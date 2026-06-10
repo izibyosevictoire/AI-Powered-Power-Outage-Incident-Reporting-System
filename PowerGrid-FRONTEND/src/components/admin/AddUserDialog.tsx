@@ -88,7 +88,7 @@ export function AddUserDialog({ open, onOpenChange, onCreated }: AddUserDialogPr
           }}
         >
           {error ? (
-            <p className="rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs text-red-700">{error}</p>
+            <p className="rounded-lg border border-gray-200 bg-red-50 px-2.5 py-1.5 text-xs text-red-700">{error}</p>
           ) : null}
 
           <div className="grid grid-cols-2 gap-2">
@@ -194,7 +194,7 @@ export function AddUserDialog({ open, onOpenChange, onCreated }: AddUserDialogPr
               disabled={isSubmitting}
               className="h-9 flex-1 rounded-lg bg-[#005BAA] text-sm font-semibold text-white hover:bg-[#003F7D] disabled:opacity-60"
             >
-              {isSubmitting ? "Sending…" : "Send invite"}
+              {isSubmitting ? "Sending..." : "Send invite"}
             </button>
           </div>
         </form>

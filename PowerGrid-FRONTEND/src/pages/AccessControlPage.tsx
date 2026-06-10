@@ -110,7 +110,7 @@ export function AccessControlPage() {
   return (
     <div className="space-y-6">
       <PageHeader title="User & Access Management" subtitle="Role-based permissions stored in the database and enforced by policy." />
-      {error ? <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p> : null}
+      {error ? <p className="rounded-lg border border-gray-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p> : null}
       {info ? <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{info}</p> : null}
 
       <div className="grid gap-6 xl:grid-cols-[1.1fr_1.9fr]">
@@ -122,7 +122,7 @@ export function AccessControlPage() {
                 type="button"
                 onClick={() => setSelectedRole(role)}
                 className={`w-full rounded-lg border px-3 py-2 text-left text-sm transition-colors ${
-                  role === selectedRole ? "border-blue-300 bg-blue-50 text-blue-700" : "border-gray-200 text-gray-700 hover:bg-gray-50"
+                  role === selectedRole ? "border-gray-300 bg-[#EAF3FC] text-gray-900" : "border-gray-200 text-gray-700 hover:bg-gray-50"
                 }`}
               >
                 {role}
@@ -131,8 +131,8 @@ export function AccessControlPage() {
           </div>
         </SurfaceCard>
 
-        <SurfaceCard title="Permission Matrix" subtitle={`Click a checkbox to change access · highlighting ${selectedRole}`}>
-          {loading ? <p className="text-sm text-gray-500">Loading permissions…</p> : null}
+        <SurfaceCard title="Permission Matrix" subtitle={`Click a checkbox to change access | highlighting ${selectedRole}`}>
+          {loading ? <p className="text-sm text-gray-500">Loading permissions...</p> : null}
           <div className="overflow-x-auto">
             <table className="min-w-full text-sm">
               <thead>
@@ -194,11 +194,11 @@ export function AccessControlPage() {
               <div>
                 <p className="font-semibold text-gray-900">{user.name}</p>
                 <p className="text-sm text-gray-600">
-                  {user.role} · {user.region === "N/A" ? "—" : user.region}
+                  {user.role} | {user.region === "N/A" ? " - " : user.region}
                 </p>
               </div>
               <div className="flex items-center gap-2">
-                <span className="rounded-md bg-blue-100 px-2 py-1 text-xs font-medium text-blue-700">{user.status}</span>
+                <span className="rounded-md bg-[#EAF3FC] px-2 py-1 text-xs font-medium text-gray-900">{user.status}</span>
                 <button
                   type="button"
                   onClick={() => navigate(`/security-audit?user=${encodeURIComponent(user.email ?? user.name)}`)}
@@ -243,7 +243,7 @@ export function AccessControlPage() {
                 void confirmPermissionChange();
               }}
             >
-              {saving ? "Saving…" : "Confirm change"}
+              {saving ? "Saving..." : "Confirm change"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

@@ -46,8 +46,8 @@ const getStatsForRole = (role: string) => {
         value: "3",
         change: "Active incidents",
         icon: FileText,
-        color: "text-blue-600",
-        bg: "bg-blue-50",
+        color: "text-[#005BAA]",
+        bg: "bg-[#EAF3FC]",
       },
       {
         title: "Avg Resolution",
@@ -65,8 +65,8 @@ const getStatsForRole = (role: string) => {
         value: "5",
         change: "Pending tasks",
         icon: Wrench,
-        color: "text-blue-600",
-        bg: "bg-blue-50",
+        color: "text-[#005BAA]",
+        bg: "bg-[#EAF3FC]",
       },
       {
         title: "Completed Today",
@@ -84,8 +84,8 @@ const getStatsForRole = (role: string) => {
         value: "92%",
         change: "+5% this week",
         icon: TrendingUp,
-        color: "text-blue-600",
-        bg: "bg-blue-50",
+        color: "text-[#005BAA]",
+        bg: "bg-[#EAF3FC]",
       },
       {
         title: "Active Teams",
@@ -103,8 +103,8 @@ const getStatsForRole = (role: string) => {
         value: "18 min",
         change: "-5 min from last week",
         icon: Clock,
-        color: "text-blue-600",
-        bg: "bg-blue-50",
+        color: "text-[#005BAA]",
+        bg: "bg-[#EAF3FC]",
       },
       {
         title: "Total Incidents",
@@ -122,8 +122,8 @@ const getStatsForRole = (role: string) => {
         value: "98%",
         change: "All systems operational",
         icon: Activity,
-        color: "text-blue-600",
-        bg: "bg-blue-50",
+        color: "text-[#005BAA]",
+        bg: "bg-[#EAF3FC]",
       },
       {
         title: "Total Users",
@@ -353,7 +353,7 @@ export default function Dashboard() {
       case "Resolved":
         return "bg-green-100 text-green-800";
       case "In Progress":
-        return "bg-blue-100 text-blue-800";
+        return "bg-[#EAF3FC] text-gray-900";
       case "Assigned":
         return "bg-purple-100 text-purple-800";
       default:
@@ -525,7 +525,7 @@ export default function Dashboard() {
                         ? "bg-orange-500"
                         : notification.type === "success"
                         ? "bg-green-500"
-                        : "bg-blue-500"
+                        : "bg-[#EAF3FC]0"
                     }`}></div>
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-medium text-gray-900">{notification.title}</p>

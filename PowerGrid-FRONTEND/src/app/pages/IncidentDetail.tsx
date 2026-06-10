@@ -141,7 +141,7 @@ export default function IncidentDetail() {
       case "Resolved":
         return "bg-green-100 text-green-800";
       case "In Progress":
-        return "bg-blue-100 text-blue-800";
+        return "bg-[#EAF3FC] text-gray-900";
       case "Assigned":
         return "bg-purple-100 text-purple-800";
       default:
@@ -275,7 +275,7 @@ export default function IncidentDetail() {
               </div>
 
               <div className="grid grid-cols-2 gap-4">
-                <div className="p-3 bg-blue-50 rounded-lg">
+                <div className="p-3 bg-[#EAF3FC] rounded-lg">
                   <p className="text-sm text-gray-600">Incident Type</p>
                   <p className="font-medium text-gray-900">{incident.type}</p>
                 </div>
@@ -314,7 +314,7 @@ export default function IncidentDetail() {
                   {timeline.map((event, idx) => (
                     <div key={idx} className="flex gap-4">
                       <div className="flex flex-col items-center">
-                        <div className="w-3 h-3 rounded-full bg-blue-600"></div>
+                        <div className="w-3 h-3 rounded-full bg-[#005BAA]"></div>
                         {idx < timeline.length - 1 && <div className="w-0.5 h-full bg-gray-300 my-1"></div>}
                       </div>
                       <div className="flex-1 pb-6">
@@ -348,12 +348,12 @@ export default function IncidentDetail() {
                 </TabsContent>
 
                 <TabsContent value="rca" className="space-y-4">
-                  <div className="p-4 bg-blue-50 border border-blue-200 rounded-lg">
+                  <div className="p-4 bg-[#EAF3FC] border border-gray-200 rounded-lg">
                     <div className="flex items-start gap-2">
-                      <AlertTriangle className="w-5 h-5 text-blue-600 mt-0.5" />
+                      <AlertTriangle className="w-5 h-5 text-[#005BAA] mt-0.5" />
                       <div>
-                        <p className="font-medium text-blue-900">Root Cause Analysis</p>
-                        <p className="text-sm text-blue-700 mt-1">
+                        <p className="font-medium text-gray-900">Root Cause Analysis</p>
+                        <p className="text-sm text-gray-900 mt-1">
                           Document the investigation findings and root cause of this incident
                         </p>
                       </div>
@@ -441,7 +441,7 @@ export default function IncidentDetail() {
                         <div key={idx} className="flex items-center justify-between p-3 border border-gray-200 rounded-lg hover:bg-gray-50">
                           <div className="flex items-center gap-3">
                             {file.type === "image" ? (
-                              <ImageIcon className="w-5 h-5 text-blue-600" />
+                              <ImageIcon className="w-5 h-5 text-[#005BAA]" />
                             ) : (
                               <FileText className="w-5 h-5 text-gray-600" />
                             )}
@@ -589,10 +589,10 @@ export default function IncidentDetail() {
               <div>
                 <div className="flex justify-between mb-2">
                   <span className="text-sm font-medium text-gray-700">Resolution Time</span>
-                  <span className="text-sm text-blue-600 font-medium">In Progress</span>
+                  <span className="text-sm text-[#005BAA] font-medium">In Progress</span>
                 </div>
                 <div className="h-2 bg-gray-200 rounded-full overflow-hidden">
-                  <div className="h-full bg-blue-500" style={{ width: '65%' }}></div>
+                  <div className="h-full bg-[#EAF3FC]0" style={{ width: '65%' }}></div>
                 </div>
                 <p className="text-xs text-gray-500 mt-1">3.5 hrs / 6 hrs target</p>
               </div>

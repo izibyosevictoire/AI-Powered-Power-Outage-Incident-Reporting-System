@@ -98,11 +98,11 @@ export function KnowledgeBasePage() {
     <div className="w-full min-w-0 space-y-4">
       <PageHeader
         title="Knowledge Base"
-        subtitle="Self-help guides before you report—like first aid for power problems."
+        subtitle="Self-help guides before you report - like first aid for power problems."
       />
 
-      {loading ? <p className="text-xs text-gray-600">Loading guides…</p> : null}
-      {error ? <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">{error}</p> : null}
+      {loading ? <p className="text-xs text-gray-600">Loading guides...</p> : null}
+      {error ? <p className="rounded-lg border border-gray-200 bg-red-50 px-3 py-2 text-xs text-red-700">{error}</p> : null}
 
       <div className="rounded-xl border border-amber-200 bg-gradient-to-r from-amber-50 to-orange-50 p-4">
         <div className="flex gap-3">
@@ -124,13 +124,13 @@ export function KnowledgeBasePage() {
         <input
           value={search}
           onChange={(event) => setSearch(event.target.value)}
-          className="h-10 w-full rounded-lg border border-blue-100 bg-white pl-9 pr-3 text-sm text-gray-800 placeholder:text-gray-400 focus:border-[#005BAA] focus:outline-none focus:ring-2 focus:ring-[#005BAA]/20"
-          placeholder="Search guides and FAQs (e.g. breaker, generator, report)…"
+          className="h-10 w-full rounded-lg border border-gray-100 bg-white pl-9 pr-3 text-sm text-gray-800 placeholder:text-gray-400 focus:border-[#005BAA] focus:outline-none focus:ring-2 focus:ring-[#005BAA]/20"
+          placeholder="Search guides and FAQs (e.g. breaker, generator, report)..."
         />
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[220px_minmax(0,1fr)]">
-        <aside className="rounded-lg border border-blue-100 bg-white p-3 shadow-sm">
+        <aside className="rounded-lg border border-gray-100 bg-white p-3 shadow-sm">
           <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-[#005BAA]">Topics</p>
           <div className="space-y-1">
             {categories.map((item) => (
@@ -146,7 +146,7 @@ export function KnowledgeBasePage() {
               </button>
             ))}
           </div>
-          <div className="mt-4 border-t border-blue-100 pt-3">
+          <div className="mt-4 border-t border-gray-100 pt-3">
             <Link
               to="/report"
               className="flex items-center justify-center gap-1 rounded-lg bg-[#005BAA] px-3 py-2 text-xs font-semibold text-white hover:bg-[#003F7D]"
@@ -158,9 +158,9 @@ export function KnowledgeBasePage() {
         </aside>
 
         <div className="grid min-w-0 gap-4 xl:grid-cols-2">
-          <section className="min-w-0 rounded-lg border border-blue-100 bg-white shadow-sm">
-            <header className="border-b border-blue-100 px-3 py-2.5">
-              <p className="text-sm font-semibold text-[#003F7D]">Guides</p>
+          <section className="min-w-0 rounded-lg border border-gray-100 bg-white shadow-sm">
+            <header className="border-b border-gray-100 px-3 py-2.5">
+              <p className="text-sm font-semibold text-gray-900">Guides</p>
               <p className="text-[11px] text-gray-500">{filteredArticles.length} matching</p>
             </header>
             <div className="max-h-[420px] overflow-y-auto p-2">
@@ -176,13 +176,13 @@ export function KnowledgeBasePage() {
                         className={`w-full rounded-lg border px-3 py-2.5 text-left transition ${
                           selectedId === article.id
                             ? "border-[#005BAA] bg-[#EAF3FC]"
-                            : "border-transparent hover:border-blue-100 hover:bg-gray-50"
+                            : "border-transparent hover:border-gray-100 hover:bg-gray-50"
                         }`}
                       >
                         <p className="text-xs font-semibold text-gray-900">{article.title}</p>
                         <p className="mt-0.5 line-clamp-2 text-[11px] text-gray-600">{article.summary}</p>
                         <p className="mt-1 text-[10px] text-gray-500">
-                          {article.category} · {article.readMinutes} min read
+                          {article.category} | {article.readMinutes} min read
                         </p>
                       </button>
                     </li>
@@ -190,7 +190,7 @@ export function KnowledgeBasePage() {
                 </ul>
               )}
             </div>
-            <footer className="border-t border-blue-100 px-2 py-2">
+            <footer className="border-t border-gray-100 px-2 py-2">
               <ListPagination
                 compact
                 page={articlesPagination.page}
@@ -202,17 +202,17 @@ export function KnowledgeBasePage() {
             </footer>
           </section>
 
-          <section className="min-w-0 rounded-lg border border-blue-100 bg-white shadow-sm">
+          <section className="min-w-0 rounded-lg border border-gray-100 bg-white shadow-sm">
             {selectedArticle ? (
               <>
-                <header className="border-b border-blue-100 px-4 py-3">
+                <header className="border-b border-gray-100 px-4 py-3">
                   <div className="flex items-start gap-2">
                     <BookOpen className="mt-0.5 h-4 w-4 shrink-0 text-[#005BAA]" />
                     <div>
-                      <h2 className="text-sm font-semibold text-[#003F7D]">{selectedArticle.title}</h2>
+                      <h2 className="text-sm font-semibold text-gray-900">{selectedArticle.title}</h2>
                       <p className="mt-1 text-xs text-gray-600">{selectedArticle.summary}</p>
                       <p className="mt-1 text-[10px] text-gray-500">
-                        {selectedArticle.category} · {selectedArticle.readMinutes} min · {selectedArticle.views} views
+                        {selectedArticle.category} | {selectedArticle.readMinutes} min | {selectedArticle.views} views
                       </p>
                     </div>
                   </div>
@@ -230,7 +230,7 @@ export function KnowledgeBasePage() {
                       Emergency?
                     </p>
                     <p className="mt-1 text-[11px] text-amber-900/90">
-                      Downed lines, fire, or injury—stay clear and{" "}
+                      Downed lines, fire, or injury - stay clear and{" "}
                       <Link to="/report" className="font-semibold underline">
                         report immediately
                       </Link>
@@ -246,12 +246,12 @@ export function KnowledgeBasePage() {
         </div>
       </div>
 
-      <section className="rounded-lg border border-blue-100 bg-white shadow-sm">
-        <header className="border-b border-blue-100 px-4 py-3">
-          <p className="text-sm font-semibold text-[#003F7D]">Frequently asked questions</p>
-          <p className="text-[11px] text-gray-500">Quick answers—open each question for detail.</p>
+      <section className="rounded-lg border border-gray-100 bg-white shadow-sm">
+        <header className="border-b border-gray-100 px-4 py-3">
+          <p className="text-sm font-semibold text-gray-900">Frequently asked questions</p>
+          <p className="text-[11px] text-gray-500">Quick answers - open each question for detail.</p>
         </header>
-        <div className="divide-y divide-blue-50 p-2">
+        <div className="divide-y divide-[#EAF3FC] p-2">
           {faqsPagination.paginatedItems.length === 0 ? (
             <p className="p-3 text-xs text-gray-500">No FAQs match your search.</p>
           ) : (
@@ -268,14 +268,14 @@ export function KnowledgeBasePage() {
                     <ChevronRight className={`h-4 w-4 shrink-0 text-gray-400 transition ${open ? "rotate-90" : ""}`} />
                   </button>
                   {open ? (
-                    <p className="border-t border-blue-50 px-3 pb-3 text-xs leading-relaxed text-gray-700">{faq.a}</p>
+                    <p className="border-t border-[#EAF3FC] px-3 pb-3 text-xs leading-relaxed text-gray-700">{faq.a}</p>
                   ) : null}
                 </div>
               );
             })
           )}
         </div>
-        <footer className="border-t border-blue-100 px-2 py-2">
+        <footer className="border-t border-gray-100 px-2 py-2">
           <ListPagination
             compact
             page={faqsPagination.page}

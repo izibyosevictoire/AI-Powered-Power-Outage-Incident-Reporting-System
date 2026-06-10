@@ -65,7 +65,7 @@ export function RootCauseAnalysisPage() {
         subtitle="Document investigation outcomes, evidence, corrective actions, and preventive recommendations."
       />
 
-      {error ? <p className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p> : null}
+      {error ? <p className="msg-error-panel">{error}</p> : null}
       {loading ? <p className="text-sm text-gray-500">Loading root cause analysis...</p> : null}
 
       <div className="grid gap-6 xl:grid-cols-[1fr_2fr]">
@@ -77,13 +77,13 @@ export function RootCauseAnalysisPage() {
                 type="button"
                 onClick={() => setSelectedIncident(incident.id)}
                 className={`w-full rounded-lg border p-3 text-left transition-colors ${
-                  incident.id === selectedIncident ? "border-blue-300 bg-blue-50" : "border-gray-200 hover:bg-gray-50"
+                  incident.id === selectedIncident ? "border-gray-300 bg-[#EAF3FC]" : "border-gray-200 hover:bg-gray-50"
                 }`}
               >
                 <p className="font-semibold text-gray-900">{incident.id}</p>
                 <p className="mt-1 text-sm text-gray-700">{incident.type}</p>
                 <p className="text-xs text-gray-500">
-                  {incident.location} · {incident.status}
+                  {incident.location}  |  {incident.status}
                 </p>
               </button>
             ))}

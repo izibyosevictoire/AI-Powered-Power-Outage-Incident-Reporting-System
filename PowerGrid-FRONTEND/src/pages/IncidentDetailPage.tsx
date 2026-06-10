@@ -30,8 +30,8 @@ function attachmentFilename(url: string) {
 }
 
 function statusPill(status: Incident["status"]) {
-  if (status === "Resolved") return "bg-blue-100 text-blue-800";
-  if (status === "In Progress") return "bg-blue-100 text-blue-800";
+  if (status === "Resolved") return "bg-[#EAF3FC] text-gray-900";
+  if (status === "In Progress") return "bg-[#EAF3FC] text-gray-900";
   if (status === "Assigned") return "bg-purple-100 text-purple-800";
   if (status === "Verified") return "bg-indigo-100 text-indigo-800";
   if (status === "Closed") return "bg-gray-100 text-gray-700";
@@ -137,7 +137,7 @@ export function IncidentDetailPage() {
   }, []);
 
   if (loading) return <p className="text-sm text-gray-600">Loading incident details...</p>;
-  if (loadError) return <p className="text-sm font-medium text-red-600">{loadError}</p>;
+  if (loadError) return <p className="msg-error-inline">{loadError}</p>;
   if (!incident) return <p className="text-sm text-gray-600">Incident not found.</p>;
   const isTechnician = user?.role === "technician";
   const isCustomer = user?.role === "customer";
@@ -174,7 +174,7 @@ export function IncidentDetailPage() {
   return (
     <div className="space-y-6">
       <button className={`text-sm ${linkPrimary}`} onClick={() => navigate("/incidents")}>
-        {isCustomer ? "← Back to My Reports" : "← Back to Incidents"}
+        {isCustomer ? "←  Back to My Reports" : "←  Back to Incidents"}
       </button>
 
       {isCustomer ? (
@@ -292,7 +292,7 @@ export function IncidentDetailPage() {
       <div className="grid gap-6 xl:grid-cols-[2fr_1fr]">
         <div className="space-y-6">
           {actionSuccess ? <p className="text-sm font-medium text-emerald-700">{actionSuccess}</p> : null}
-          {actionError ? <p className="text-sm font-medium text-red-600">{actionError}</p> : null}
+          {actionError ? <p className="msg-error-inline">{actionError}</p> : null}
           {isTechnician && incident.assignedTo === user?.name && incident.status === "Assigned" ? (
             <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm font-medium text-amber-700">
               Assignment alert: this incident is assigned to you. Please update status to In Progress.
@@ -307,10 +307,10 @@ export function IncidentDetailPage() {
             <p
               className={`rounded-lg border px-3 py-2 text-sm font-medium ${
                 deadlineInfo.tone === "red"
-                  ? "border-red-200 bg-red-50 text-red-700"
+                  ? "border-gray-200 bg-red-50 text-red-700"
                   : deadlineInfo.tone === "amber"
                     ? "border-amber-200 bg-amber-50 text-amber-700"
-                    : "border-blue-100 bg-[#EAF3FC] text-[#003F7D]"
+                    : "border-gray-100 bg-[#EAF3FC] text-gray-900"
               }`}
             >
               Timer notification: {deadlineInfo.label}. Deadline at {deadlineInfo.dueAt || "N/A"}.
@@ -426,7 +426,7 @@ export function IncidentDetailPage() {
             ) : tab === "attachments" ? (
               incident.attachmentUrls && incident.attachmentUrls.length > 0 ? (
                 <div className="space-y-3">
-                  {attachmentError ? <p className="text-sm font-medium text-red-600">{attachmentError}</p> : null}
+                  {attachmentError ? <p className="msg-error-inline">{attachmentError}</p> : null}
                   <div className="grid gap-3 md:grid-cols-2">
                   {attachmentsPagination.paginatedItems.map((url) => {
                     const resolved = resolveAttachmentUrl(url);

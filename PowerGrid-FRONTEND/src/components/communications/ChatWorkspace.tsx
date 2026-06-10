@@ -152,18 +152,18 @@ export function ChatWorkspace({
         {loadingInbox ? (
           <div className="flex items-center justify-center gap-2 py-8 text-xs text-gray-500">
             <Loader2 className="h-4 w-4 animate-spin text-[#005BAA]" />
-            Loading contacts…
+            Loading contacts...
           </div>
         ) : userList.length === 0 ? (
           <p className="px-3 py-6 text-center text-xs text-gray-500">No contacts available.</p>
         ) : (
-          <ul className="divide-y divide-blue-50">
+          <ul className="divide-y divide-[#EAF3FC]">
             {userList.map((person) => (
               <li key={person.email}>
                 <button
                   type="button"
                   onClick={() => setSelectedEmail(person.email)}
-                  className="flex w-full items-start justify-between gap-2 px-3 py-2.5 text-left transition hover:bg-[#F8FBFF]"
+                  className="flex w-full items-start justify-between gap-2 px-3 py-2.5 text-left transition hover:bg-[#FFFFFF]"
                 >
                   <div className="min-w-0">
                     <p className="truncate text-xs font-semibold text-gray-900">{person.name}</p>
@@ -191,7 +191,7 @@ export function ChatWorkspace({
           {loadingThread && messages.length === 0 ? (
             <div className="flex items-center justify-center gap-2 py-8 text-xs text-gray-500">
               <Loader2 className="h-4 w-4 animate-spin text-[#005BAA]" />
-              Loading…
+              Loading...
             </div>
           ) : messages.length === 0 ? (
             <p className="py-6 text-center text-xs text-gray-500">No messages yet. Say hello below.</p>
@@ -204,14 +204,14 @@ export function ChatWorkspace({
                     className={`max-w-[88%] rounded-2xl px-2.5 py-2 text-xs ${
                       mine
                         ? "rounded-br-md bg-[#005BAA] text-white"
-                        : "rounded-bl-md border border-blue-100 bg-[#F8FBFF] text-gray-800"
+                        : "rounded-bl-md border border-gray-100 bg-[#FFFFFF] text-gray-800"
                     }`}
                   >
                     {!mine ? <p className="mb-0.5 text-[10px] font-semibold text-[#005BAA]">{message.senderName}</p> : null}
                     <p className="whitespace-pre-wrap leading-relaxed">{message.content}</p>
                     <p className={`mt-0.5 text-[10px] ${mine ? "text-blue-100" : "text-gray-500"}`}>
                       {message.createdAt}
-                      {message.incidentReference ? ` · ${message.incidentReference}` : ""}
+                      {message.incidentReference ? ` | ${message.incidentReference}` : ""}
                     </p>
                   </div>
                 </div>
@@ -223,7 +223,7 @@ export function ChatWorkspace({
 
         {error ? <p className="px-3 text-[11px] font-medium text-red-600">{error}</p> : null}
 
-        <div className="border-t border-blue-100 p-2">
+        <div className="border-t border-gray-100 p-2">
           <div className="flex gap-1.5">
             <textarea
               value={draft}
@@ -235,7 +235,7 @@ export function ChatWorkspace({
                 }
               }}
               disabled={!selectedEmail || sending}
-              placeholder="Type a message…"
+              placeholder="Type a message..."
               className="min-h-[2.25rem] flex-1 resize-none rounded-lg border border-gray-300 px-2 py-1.5 text-xs text-gray-800 disabled:bg-gray-50"
               rows={2}
             />
@@ -259,12 +259,12 @@ export function ChatWorkspace({
       <div className="flex flex-col">
         {showList ? (
           <>
-            <p className="border-b border-blue-50 px-3 py-2 text-[10px] text-gray-500">Pick someone to message</p>
+            <p className="border-b border-[#EAF3FC] px-3 py-2 text-[10px] text-gray-500">Pick someone to message</p>
             {renderUserList()}
           </>
         ) : (
           <>
-            <div className="flex items-center gap-2 border-b border-blue-100 bg-[#F8FBFF] px-2 py-2">
+            <div className="flex items-center gap-2 border-b border-gray-100 bg-[#FFFFFF] px-2 py-2">
               <button
                 type="button"
                 onClick={() => {
@@ -277,7 +277,7 @@ export function ChatWorkspace({
                 <ArrowLeft className="h-4 w-4" />
               </button>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-xs font-semibold text-[#003F7D]">{selectedContact?.name}</p>
+                <p className="truncate text-xs font-semibold text-gray-900">{selectedContact?.name}</p>
                 <p className="truncate text-[10px] text-gray-500">{contactRoleLabel(selectedContact?.role ?? "")}</p>
               </div>
             </div>
@@ -289,19 +289,19 @@ export function ChatWorkspace({
   }
 
   return (
-    <div className="grid min-h-[22rem] overflow-hidden rounded-xl border border-blue-100 bg-white lg:grid-cols-[minmax(12rem,16rem)_1fr]">
-      <aside className="flex flex-col border-b border-blue-100 lg:border-b-0 lg:border-r">
-        <div className="border-b border-blue-100 bg-[#F8FBFF] px-3 py-2.5">
-          <p className="text-xs font-semibold text-[#003F7D]">Contacts</p>
+    <div className="grid min-h-[22rem] overflow-hidden rounded-xl border border-gray-100 bg-white lg:grid-cols-[minmax(12rem,16rem)_1fr]">
+      <aside className="flex flex-col border-b border-gray-100 lg:border-b-0 lg:border-r">
+        <div className="border-b border-gray-100 bg-[#FFFFFF] px-3 py-2.5">
+          <p className="text-xs font-semibold text-gray-900">Contacts</p>
           <p className="text-[10px] text-gray-500">Select a person to chat</p>
         </div>
         {renderUserList()}
       </aside>
 
       <section className="flex min-h-[18rem] flex-col">
-        <div className="flex items-center gap-2 border-b border-blue-100 bg-[#F8FBFF] px-3 py-2.5">
+        <div className="flex items-center gap-2 border-b border-gray-100 bg-[#FFFFFF] px-3 py-2.5">
           <div className="min-w-0">
-            <p className="truncate text-xs font-semibold text-[#003F7D]">
+            <p className="truncate text-xs font-semibold text-gray-900">
               {selectedContact ? selectedContact.name : "Select a contact"}
             </p>
             <p className="truncate text-[10px] text-gray-500">

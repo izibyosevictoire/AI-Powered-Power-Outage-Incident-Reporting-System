@@ -113,7 +113,7 @@ public class OperationsController {
                 "reports.overall.generate",
                 "Forbidden: you need Generate Overall Reports permission to view this report."
         );
-        return operationsService.getOverallReportsData(startDate, endDate);
+        return operationsService.getOverallReportsData(startDate, endDate, requesterEmail, requesterRole);
     }
 
     @GetMapping("/knowledge-base")

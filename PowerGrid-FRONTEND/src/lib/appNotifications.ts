@@ -32,7 +32,7 @@ function incidentHref(incidentId: string) {
   return `/incidents/${incidentId}`;
 }
 
-/** Notification keys: `{routeKey}-suffix` → route key (UUID or INC-n). */
+/** Notification keys: `{routeKey}-suffix` -> route key (UUID or INC-n). */
 function incidentIdFromKey(key: string) {
   const uuidMatch = key.match(
     /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:-|$)/i,

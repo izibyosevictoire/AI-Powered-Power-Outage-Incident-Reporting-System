@@ -36,11 +36,11 @@ export default function Register() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-600 to-blue-800 flex items-center justify-center p-4">
+    <div className="min-h-screen bg-gradient-to-br from-[#005BAA] to-[#003F7D] flex items-center justify-center p-4">
       <Card className="w-full max-w-2xl">
         <CardHeader className="space-y-1 text-center">
           <div className="flex justify-center mb-4">
-            <div className="w-16 h-16 bg-blue-600 rounded-full flex items-center justify-center">
+            <div className="w-16 h-16 bg-[#005BAA] rounded-full flex items-center justify-center">
               <Zap className="w-8 h-8 text-white" />
             </div>
           </div>
@@ -155,7 +155,7 @@ export default function Register() {
             </Button>
             <p className="text-sm text-center text-gray-600">
               Already have an account?{" "}
-              <Link to="/login" className="text-blue-600 hover:underline">
+              <Link to="/login" className="text-[#005BAA] hover:underline">
                 Sign in here
               </Link>
             </p>

@@ -16,6 +16,7 @@ import { Link } from "react-router";
 import { Button } from "../app/components/ui/button";
 import { BrandLogo } from "../components/brand/BrandLogo";
 import { ContactDialog } from "../components/landing/ContactDialog";
+import { HeroBackgroundSlideshow } from "../components/landing/HeroBackgroundSlideshow";
 import { LandingFooter } from "../components/landing/LandingFooter";
 import {
   LandingCard,
@@ -44,7 +45,7 @@ const quickActions = [
   },
   {
     title: "Contact Support",
-    description: "Send a message to our team — we are happy to help.",
+    description: "Send a message to our team  -  we are happy to help.",
     icon: MessageSquare,
     opensContact: true as const,
     tone: "teal" as const,
@@ -133,9 +134,7 @@ export function LandingPage() {
 
       <header className="sticky top-0 z-40 border-b border-gray-100 bg-white/90 backdrop-blur-md">
         <div className="mx-auto flex w-full max-w-7xl items-center justify-between px-5 py-3.5 lg:px-8">
-          <Link to="/">
-            <BrandLogo />
-          </Link>
+          <BrandLogo />
 
           <nav className="hidden items-center gap-7 md:flex">
             <a href="#home" className={landingLinkClass}>
@@ -166,17 +165,25 @@ export function LandingPage() {
       </header>
 
       <main className="flex-1" style={{ paddingBottom: FOOTER_RESERVE_PX }}>
-        <section id="home" className="relative overflow-hidden bg-gradient-to-br from-[#003F7D] via-[#005BAA] to-[#0066C5]">
-          <div className="absolute inset-0 opacity-30 [background-image:radial-gradient(circle_at_15%_20%,_#fff_0,_transparent_35%),radial-gradient(circle_at_85%_10%,_#fbbf24_0,_transparent_30%)]" />
-          <div className="relative mx-auto w-full max-w-3xl px-6 py-20 text-center lg:px-8 lg:py-28">
-            <motion.div initial="hidden" animate="show" variants={sectionAnimation}>
-              <span className="inline-flex rounded-full bg-white/20 px-4 py-1.5 text-xs font-semibold tracking-wide text-white backdrop-blur-sm">
+        <section
+          id="home"
+          className="relative flex min-h-[26rem] items-center overflow-hidden bg-[#003F7D] sm:min-h-[30rem] lg:min-h-[34rem]"
+        >
+          <HeroBackgroundSlideshow />
+          <div className="relative z-10 mx-auto w-full max-w-3xl px-6 py-16 text-center sm:py-20 lg:px-8 lg:py-24">
+            <motion.div
+              initial="hidden"
+              animate="show"
+              variants={sectionAnimation}
+              className="rounded-3xl px-2 py-4 sm:px-6"
+            >
+              <span className="inline-flex rounded-full border border-white/25 bg-black/35 px-4 py-1.5 text-xs font-semibold tracking-wide text-white shadow-lg backdrop-blur-md">
                 Welcome to PowerGrid
               </span>
-              <h1 className="mt-5 text-3xl font-bold leading-tight text-white sm:text-4xl lg:text-5xl">
+              <h1 className="mt-5 text-3xl font-bold leading-tight text-white drop-shadow-[0_2px_16px_rgba(0,0,0,0.9)] sm:text-4xl lg:text-5xl">
                 Report incidents. Track restoration. Stay informed.
               </h1>
-              <p className="mx-auto mt-5 max-w-xl text-base leading-relaxed text-blue-50 sm:text-lg">
+              <p className="mx-auto mt-5 max-w-xl text-base font-medium leading-relaxed text-white drop-shadow-[0_1px_10px_rgba(0,0,0,0.85)] sm:text-lg">
                 A friendly platform for citizens and utility teams to report incidents and follow restoration progress.
               </p>
               <div className="mt-8 flex flex-wrap justify-center gap-3">
@@ -189,7 +196,7 @@ export function LandingPage() {
                   type="button"
                   size="lg"
                   variant="outline"
-                  className="rounded-xl border-white/50 bg-white/15 px-6 text-white backdrop-blur-sm hover:bg-white/25"
+                  className="rounded-xl border-white/60 bg-black/30 px-6 text-white shadow-lg backdrop-blur-md hover:bg-black/40"
                   onClick={openContact}
                 >
                   Contact Us

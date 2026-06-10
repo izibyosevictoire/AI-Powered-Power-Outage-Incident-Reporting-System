@@ -71,7 +71,7 @@ export default function Resources() {
       case "On Site":
       case "En Route":
       case "In Use":
-        return "bg-blue-100 text-blue-800";
+        return "bg-[#EAF3FC] text-gray-900";
       case "Maintenance":
         return "bg-yellow-100 text-yellow-800";
       default:
@@ -102,7 +102,7 @@ export default function Resources() {
         <Card>
           <CardContent className="p-4">
             <div className="flex items-center gap-3">
-              <Users className="w-8 h-8 text-blue-600" />
+              <Users className="w-8 h-8 text-[#005BAA]" />
               <div>
                 <p className="text-sm text-gray-600">Total Teams</p>
                 <p className="text-2xl font-bold text-gray-900">{teams.length}</p>

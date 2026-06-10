@@ -40,11 +40,11 @@ export default function Login() {
   };
 
   const demoCredentials = [
-    { role: "Customer", username: "customer@demo.com", password: "customer123", color: "bg-blue-50 border-blue-200" },
+    { role: "Customer", username: "customer@demo.com", password: "customer123", color: "bg-[#EAF3FC] border-gray-200" },
     { role: "Staff", username: "staff@demo.com", password: "staff123", color: "bg-green-50 border-green-200" },
     { role: "Supervisor", username: "supervisor@demo.com", password: "supervisor123", color: "bg-purple-50 border-purple-200" },
     { role: "Manager", username: "manager@demo.com", password: "manager123", color: "bg-orange-50 border-orange-200" },
-    { role: "Administrator", username: "admin@demo.com", password: "admin123", color: "bg-red-50 border-red-200" },
+    { role: "Administrator", username: "admin@demo.com", password: "admin123", color: "bg-red-50 border-gray-200" },
   ];
 
   const fillCredentials = (username: string, pass: string) => {
@@ -54,7 +54,7 @@ export default function Login() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-600 to-blue-800 flex items-center justify-center p-4">
+    <div className="min-h-screen bg-gradient-to-br from-[#005BAA] to-[#003F7D] flex items-center justify-center p-4">
       <div className="w-full max-w-5xl flex flex-col lg:flex-row gap-6">
         {/* Demo Credentials Panel */}
         {showDemoCredentials && (
@@ -62,7 +62,7 @@ export default function Login() {
             <CardHeader>
               <div className="flex items-center justify-between">
                 <CardTitle className="text-lg flex items-center gap-2">
-                  <Info className="w-5 h-5 text-blue-600" />
+                  <Info className="w-5 h-5 text-[#005BAA]" />
                   Demo Credentials
                 </CardTitle>
                 <Button
@@ -103,7 +103,7 @@ export default function Login() {
         <Card className="w-full lg:flex-1">
           <CardHeader className="space-y-1 text-center">
             <div className="flex justify-center mb-4">
-              <div className="w-16 h-16 bg-blue-600 rounded-full flex items-center justify-center">
+              <div className="w-16 h-16 bg-[#005BAA] rounded-full flex items-center justify-center">
                 <Zap className="w-8 h-8 text-white" />
               </div>
             </div>
@@ -158,7 +158,7 @@ export default function Login() {
                   <Label htmlFor="password">Password</Label>
                   <Link
                     to="/forgot-password"
-                    className="text-sm text-blue-600 hover:underline"
+                    className="text-sm text-[#005BAA] hover:underline"
                   >
                     Forgot password?
                   </Link>
@@ -179,7 +179,7 @@ export default function Login() {
               </Button>
               <p className="text-sm text-center text-gray-600">
                 Don't have an account?{" "}
-                <Link to="/register" className="text-blue-600 hover:underline">
+                <Link to="/register" className="text-[#005BAA] hover:underline">
                   Register here
                 </Link>
               </p>
